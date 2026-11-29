@@ -65,6 +65,8 @@ class VerseCheck extends Component {
       readSettingsForChecking, // if defined will get latest settings
       getModelsForChecking, // if defined will fetch available models
       getLocalServerStatus, // if defined will report whether the local AI server is usable
+      getAiResponse, // if defined will send a generic prompt to the AI and return the response text
+      gatewayLanguageCode,
     } = this.props;
 
     const targetLanguageFont = manifest && manifest.projectFont || '';
@@ -148,6 +150,8 @@ class VerseCheck extends Component {
               readSettingsForChecking={readSettingsForChecking}
               getModelsForChecking={getModelsForChecking}
               getLocalServerStatus={getLocalServerStatus}
+              getAiResponse={getAiResponse}
+              gatewayLanguageCode={gatewayLanguageCode}
             />
             <ActionsArea
               mode={mode}
@@ -238,6 +242,8 @@ VerseCheck.propTypes = {
   readSettingsForChecking: PropTypes.func,
   getModelsForChecking: PropTypes.func,
   getLocalServerStatus: PropTypes.func,
+  getAiResponse: PropTypes.func,
+  gatewayLanguageCode: PropTypes.string,
 };
 
 VerseCheck.defaultProps = {

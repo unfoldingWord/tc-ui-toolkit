@@ -15,6 +15,7 @@ import CommentArea from '../CommentArea';
 import './CheckArea.styles.css';
 import { delay } from '../../ScripturePane/helpers/utils';
 import * as selectionHelpers from '../helpers/selectionHelpers';
+import { buildTranslateSelectionPrompt, getSelectionsText } from '../helpers/aiTranslateHelpers';
 
 // let counter = 0;
 
@@ -80,6 +81,9 @@ function normalizeAlgorithmCertainConfidence(value) {
  * @param {function} [props.saveSettingsForChecking] - if defined, saves suggestion and AI configuration
  * @param {function} [props.readSettingsForChecking] - if defined, reads saved suggestion and AI configuration
  * @param {function} [props.getModelsForChecking] - if defined, fetches available AI models for suggestions
+ * @param {function} [props.getAiResponse] - if defined, sends a generic prompt to the AI and resolves to
+ *   `{response, error, model, elapsedStr}`; enables the Translate Selection button
+ * @param {string} [props.gatewayLanguageCode] - gateway language code that selections are translated into
  * @returns {JSX.Element}
  */
 // text color for labels and inputs that are disabled
@@ -136,6 +140,8 @@ const CheckArea = ({
   readSettingsForChecking, // if defined will get latest settings
   getModelsForChecking, // if defined will fetch available models
   getLocalServerStatus, // if defined will report whether the local AI server is usable
+  getAiResponse, // if defined will send a generic prompt to the AI and return the response text
+  gatewayLanguageCode,
 }) => {
   const [bestSuggestions, setBestSuggestions] = React.useState(null);
   const [suggestionsEnabled, setSuggestionsEnabled] = React.useState(false);
@@ -181,6 +187,10 @@ const CheckArea = ({
   const [draftAvailableModels, setDraftAvailableModels] = React.useState(null);
   const [fetchingModels, setFetchingModels] = React.useState(false);
   const [fetching, setFetching] = React.useState(false);
+  // Translate Selection dialog: null when closed, else { selectionText, translating, response, error, model, elapsedStr }
+  const [translation, setTranslation] = React.useState(null);
+  // id of the latest translation request, so a reply to an earlier (closed or replaced) request is ignored
+  const translationRequestRef = React.useRef(0);
   const suggestionsChangeTimeoutRef = React.useRef(null);
   const llmSuggestionsChangeTimeoutRef = React.useRef(null);
   // last `newSelections` seen for the current context; null right after a context change, so the
@@ -973,6 +983,73 @@ const CheckArea = ({
   const expandSuggestionsDetails = suggestionsExpanded && isInSelectMode;
 
   /**
+   * Asks the AI to translate the current selections from the target language into the gateway
+   * language, showing the result in the Translate Selection dialog. Uses the saved AI settings.
+   */
+  function translateSelection() {
+    const selectionText = getSelectionsText(verseText, newSelections);
+
+    if (!selectionText || !getAiResponse) {
+      return;
+    }
+
+    const requestId = ++translationRequestRef.current;
+    const { systemPrompt, prompt } = buildTranslateSelectionPrompt({
+      selectionText,
+      verseText,
+      targetLanguageDetails,
+      gatewayLanguageCode,
+    });
+    const isCurrentRequest = () => translationRequestRef.current === requestId;
+
+    setTranslation({ selectionText, translating: true });
+
+    Promise.resolve().then(() => getAiResponse({
+      prompt,
+      systemPrompt,
+      currentModel,
+      llmApiToken,
+      llmQueryUrl,
+      llmUseLocalServer,
+      llmTemperature,
+      llmEnableThinking,
+      llmExtraParams,
+    })).then(results => {
+      if (isCurrentRequest()) {
+        const response = results?.response?.trim();
+
+        setTranslation({
+          selectionText,
+          translating: false,
+          response,
+          error: results?.error || !response,
+          model: results?.model,
+          elapsedStr: results?.elapsedStr,
+        });
+      }
+    }).catch(e => {
+      console.warn(`translateSelection - error getting AI response`, e);
+
+      if (isCurrentRequest()) {
+        setTranslation({
+          selectionText, translating: false, error: true,
+        });
+      }
+    });
+  }
+
+  /**
+   * Closes the Translate Selection dialog; a translation still in progress is ignored when it finishes.
+   */
+  function closeTranslation() {
+    translationRequestRef.current++;
+    setTranslation(null);
+  }
+
+  const canTranslateSelection = !!getSelectionsText(verseText, newSelections) &&
+    !!(llmQueryUrl || (llmUseLocalServer && localServerAvailable));
+
+  /**
    * Opens the AI configuration dialog and copies saved AI settings into draft state.
    */
   function openAiDialog() {
@@ -1502,6 +1579,69 @@ const CheckArea = ({
                 {showSuggestions()}
               </div>
             }
+
+            {expandSuggestionsDetails && getAiResponse &&
+              <button
+                type='button'
+                title={translate('suggestions.translate_selection_tooltip')}
+                onClick={translateSelection}
+                disabled={!canTranslateSelection || !!translation?.translating}
+                style={{ cursor: canTranslateSelection ? 'pointer' : 'not-allowed', margin: '10px' }}
+              >
+                {translate('suggestions.translate_selection')}
+              </button>
+            }
+
+            <Dialog
+              open={!!translation}
+              onClose={closeTranslation}
+              fullWidth
+            >
+              <DialogTitle>{translate('suggestions.translate_selection')}</DialogTitle>
+              <DialogContent>
+                <div style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px',
+                  overflowWrap: 'anywhere',
+                  whiteSpace: 'pre-wrap',
+                }}>
+                  <div>
+                    <strong>{translate('suggestions.translate_selection_source')}</strong>{' '}
+                    <span style={targetLanguageFont ? { fontFamily: targetLanguageFont } : undefined}>
+                      {translation?.selectionText}
+                    </span>
+                  </div>
+                  {translation?.translating &&
+                    <div>{translate('suggestions.translating')}</div>
+                  }
+                  {translation && !translation.translating && translation.error &&
+                    <div>{translate('suggestions.translate_error')}</div>
+                  }
+                  {translation && !translation.translating && !translation.error &&
+                    <div>
+                      <strong>{translate('suggestions.translate_selection_result')}</strong>{' '}
+                      {translation.response}
+                    </div>
+                  }
+                  {translation && !translation.translating && !translation.error &&
+                    <div style={{ fontSize: 'smaller', color: '#757575' }}>
+                      {translation.model && translate('suggestions.model_name', { model: translation.model }) + ' - '}
+                      {translate('suggestions.elapsed', { seconds: translation.elapsedStr || '0' })}
+                    </div>
+                  }
+                </div>
+              </DialogContent>
+              <DialogActions>
+                <button
+                  type='button'
+                  className='btn-prime'
+                  onClick={closeTranslation}
+                >
+                  {translate('suggestions.close')}
+                </button>
+              </DialogActions>
+            </Dialog>
           </div>
         }
         {modeArea}
@@ -1544,6 +1684,8 @@ CheckArea.propTypes = {
   readSettingsForChecking: PropTypes.func,
   getModelsForChecking: PropTypes.func,
   getLocalServerStatus: PropTypes.func,
+  getAiResponse: PropTypes.func,
+  gatewayLanguageCode: PropTypes.string,
 };
 
 export default CheckArea;
