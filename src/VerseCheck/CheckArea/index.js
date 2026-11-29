@@ -996,7 +996,6 @@ const CheckArea = ({
     const requestId = ++translationRequestRef.current;
     const { systemPrompt, prompt } = buildTranslateSelectionPrompt({
       selectionText,
-      verseText,
       targetLanguageDetails,
       gatewayLanguageCode,
     });
