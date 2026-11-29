@@ -1580,15 +1580,28 @@ const CheckArea = ({
             }
 
             {expandSuggestionsDetails && getAiResponse &&
-              <button
-                type='button'
-                title={translate('suggestions.translate_selection_tooltip')}
-                onClick={translateSelection}
-                disabled={!canTranslateSelection || !!translation?.translating}
-                style={{ cursor: canTranslateSelection ? 'pointer' : 'not-allowed', margin: '10px' }}
+              // the tooltip is on a wrapper because a disabled button gets no mouse events, so its own
+              // title would not show; pointer-events none lets the hover reach the wrapper
+              <span
+                style={{
+                  display: 'inline-block',
+                  margin: '10px',
+                  cursor: canTranslateSelection ? 'pointer' : 'not-allowed',
+                }}
               >
-                {translate('suggestions.translate_selection')}
-              </button>
+                <button
+                  type='button'
+                  title={translate('suggestions.translate_selection_tooltip')}
+                  onClick={translateSelection}
+                  disabled={!canTranslateSelection || !!translation?.translating}
+                  style={{
+                    cursor: canTranslateSelection ? 'pointer' : 'not-allowed',
+                    pointerEvents: (!canTranslateSelection || translation?.translating) ? 'none' : undefined,
+                  }}
+                >
+                  {translate('suggestions.translate_selection')}
+                </button>
+              </span>
             }
 
             <Dialog
