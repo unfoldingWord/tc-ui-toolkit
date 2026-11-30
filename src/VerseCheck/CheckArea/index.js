@@ -1146,7 +1146,17 @@ const CheckArea = ({
         selections: suggestion.selections.map(selection => selection.text).join(', '),
         confidence: suggestion.confidence || 0,
       });
-      const suggestionLine = suggestionItem + ' ' + (suggestion.isAlgorithmSuggestion ? 'APP' : 'AI');
+      let source = 'AI';
+
+      if (suggestion.isAlgorithmSuggestion) {
+        if (suggestion.isAiSuggestion) {
+          source = 'AI+APP';
+        } else {
+          source = 'APP';
+        }
+      }
+
+      const suggestionLine = suggestionItem + ' ' + source;
       return suggestionLine;
     }
 
