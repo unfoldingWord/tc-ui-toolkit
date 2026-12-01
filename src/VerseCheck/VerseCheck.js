@@ -67,6 +67,7 @@ class VerseCheck extends Component {
       getLocalServerStatus, // if defined will report whether the local AI server is usable
       getAiResponse, // if defined will send a generic prompt to the AI and return the response text
       gatewayLanguageCode,
+      defaultAlgorithmCertainConfidence, // consuming app's default algorithm certain confidence
     } = this.props;
 
     const targetLanguageFont = manifest && manifest.projectFont || '';
@@ -152,6 +153,7 @@ class VerseCheck extends Component {
               getLocalServerStatus={getLocalServerStatus}
               getAiResponse={getAiResponse}
               gatewayLanguageCode={gatewayLanguageCode}
+              defaultAlgorithmCertainConfidence={defaultAlgorithmCertainConfidence}
             />
             <ActionsArea
               mode={mode}
@@ -244,6 +246,7 @@ VerseCheck.propTypes = {
   getLocalServerStatus: PropTypes.func,
   getAiResponse: PropTypes.func,
   gatewayLanguageCode: PropTypes.string,
+  defaultAlgorithmCertainConfidence: PropTypes.number,
 };
 
 VerseCheck.defaultProps = {

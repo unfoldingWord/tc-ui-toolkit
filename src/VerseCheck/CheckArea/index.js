@@ -84,6 +84,8 @@ function normalizeAlgorithmCertainConfidence(value) {
  * @param {function} [props.getAiResponse] - if defined, sends a generic prompt to the AI and resolves to
  *   `{response, error, model, elapsedStr}`; enables the Translate Selection button
  * @param {string} [props.gatewayLanguageCode] - gateway language code that selections are translated into
+ * @param {number} [props.defaultAlgorithmCertainConfidence] - the consuming app's default algorithm certain
+ *   confidence (0 to 100), shown in the configure AI dialog when no confidence has been set
  * @returns {JSX.Element}
  */
 // text color for labels and inputs that are disabled
@@ -103,10 +105,9 @@ const AI_SETTINGS_DEFAULTS = {
   llmApiToken: '',
   llmMaximizeRequests: false,
   llmEnableThinking: false,
-  llmUseAlignmentHistory: false,
+  llmUseAlignmentHistory: true,
   llmTemperature: 0.1,
   llmGrouping: 1,
-  algorithmCertainConfidence: undefined, // undefined uses the consuming app's default
 };
 
 /**
@@ -157,6 +158,7 @@ const CheckArea = ({
   getLocalServerStatus, // if defined will report whether the local AI server is usable
   getAiResponse, // if defined will send a generic prompt to the AI and return the response text
   gatewayLanguageCode,
+  defaultAlgorithmCertainConfidence, // consuming app's default, shown when no confidence is set
 }) => {
   const [bestSuggestions, setBestSuggestions] = React.useState(null);
   const [suggestionsEnabled, setSuggestionsEnabled] = React.useState(false);
@@ -469,7 +471,7 @@ const CheckArea = ({
         llmTemperature = AI_SETTINGS_DEFAULTS.llmTemperature,
         llmGrouping = AI_SETTINGS_DEFAULTS.llmGrouping,
         llmExtraParams: savedLlmExtraParams,
-        algorithmCertainConfidence: savedAlgorithmCertainConfidence = AI_SETTINGS_DEFAULTS.algorithmCertainConfidence,
+        algorithmCertainConfidence: savedAlgorithmCertainConfidence, // undefined uses the consuming app's default
         suggestionsEnabled = true,
         suggestionsExpanded = true,
       } = data || {};
@@ -1108,7 +1110,7 @@ const CheckArea = ({
     setDraftLlmUseAlignmentHistory(AI_SETTINGS_DEFAULTS.llmUseAlignmentHistory);
     setDraftLlmTemperature(AI_SETTINGS_DEFAULTS.llmTemperature);
     setDraftLlmGrouping(AI_SETTINGS_DEFAULTS.llmGrouping);
-    setDraftAlgorithmCertainConfidence(AI_SETTINGS_DEFAULTS.algorithmCertainConfidence ?? '');
+    setDraftAlgorithmCertainConfidence(''); // empty uses the consuming app's default
     setDraftCurrentModel(AI_SETTINGS_DEFAULTS.currentModel);
     // the model list may be for a different server if use local server changed
     setDraftAvailableModels(null);
@@ -1444,21 +1446,6 @@ const CheckArea = ({
                         {' ' + translate('suggestions.use_local_server')}
                       </label>
 
-                      <label
-                        title={translate('suggestions.ai_server_url_tooltip')}
-                        style={draftLlmUseLocalServer ? DISABLED_TEXT_STYLE : undefined}
-                      >
-                        {' ' + translate('suggestions.ai_server_url') + ' '}
-                        <input
-                          type='text'
-                          value={draftLlmQueryUrl}
-                          onChange={handleLlmQueryUrlChange}
-                          disabled={draftLlmUseLocalServer}
-                          style={draftLlmUseLocalServer ? DISABLED_INPUT_STYLE : undefined}
-                          placeholder={translate('suggestions.ai_server_url_placeholder')}
-                        />
-                      </label>
-
                       <label title={translate('suggestions.maximize_requests_tooltip')}>
                         <input
                           type='checkbox'
@@ -1484,6 +1471,21 @@ const CheckArea = ({
                           onChange={handleLlmUseAlignmentHistoryCheckbox}
                         />
                         {' ' + translate('suggestions.use_alignment_history')}
+                      </label>
+
+                      <label
+                        title={translate('suggestions.ai_server_url_tooltip')}
+                        style={draftLlmUseLocalServer ? DISABLED_TEXT_STYLE : undefined}
+                      >
+                        {' ' + translate('suggestions.ai_server_url') + ' '}
+                        <input
+                          type='text'
+                          value={draftLlmQueryUrl}
+                          onChange={handleLlmQueryUrlChange}
+                          disabled={draftLlmUseLocalServer}
+                          style={draftLlmUseLocalServer ? DISABLED_INPUT_STYLE : undefined}
+                          placeholder={translate('suggestions.ai_server_url_placeholder')}
+                        />
                       </label>
 
                       <label title={translate('suggestions.api_token_tooltip')}>
@@ -1527,7 +1529,9 @@ const CheckArea = ({
                           min='0'
                           max='100'
                           step='1'
-                          value={draftAlgorithmCertainConfidence}
+                          value={draftAlgorithmCertainConfidence ?
+                            draftAlgorithmCertainConfidence :
+                            (defaultAlgorithmCertainConfidence ?? '')}
                           onChange={handleAlgorithmCertainConfidenceChange}
                           placeholder={translate('suggestions.algorithm_certain_confidence_placeholder')}
                         />
@@ -1753,6 +1757,7 @@ CheckArea.propTypes = {
   getLocalServerStatus: PropTypes.func,
   getAiResponse: PropTypes.func,
   gatewayLanguageCode: PropTypes.string,
+  defaultAlgorithmCertainConfidence: PropTypes.number,
 };
 
 export default CheckArea;
