@@ -94,6 +94,21 @@ const DISABLED_INPUT_STYLE = {
   cursor: 'not-allowed',
 };
 
+// AI settings used when they have never been saved, and by the reset-to-defaults button in the
+// configure AI dialog (which keeps the URL and API token). Use local server is not here: its default
+// is whether the local server is usable.
+const AI_SETTINGS_DEFAULTS = {
+  currentModel: '',
+  llmQueryUrl: null,
+  llmApiToken: '',
+  llmMaximizeRequests: false,
+  llmEnableThinking: false,
+  llmUseAlignmentHistory: false,
+  llmTemperature: 0.1,
+  llmGrouping: 1,
+  algorithmCertainConfidence: undefined, // undefined uses the consuming app's default
+};
+
 /**
  * Formats a size in bytes as gigabytes, e.g. '4.7G'.
  * @param {number} bytes - size in bytes
@@ -162,7 +177,7 @@ const CheckArea = ({
   // when true the consuming app adds word alignments (of this and similar projects) to the history
   // suggestions are made from
   const [llmUseAlignmentHistory, setLlmUseAlignmentHistory] = React.useState(false);
-  const [llmTemperature, setLlmTemperature] = React.useState(0.7);
+  const [llmTemperature, setLlmTemperature] = React.useState(AI_SETTINGS_DEFAULTS.llmTemperature);
   const [llmGrouping, setLlmGrouping] = React.useState(1);
   // extra chat-completion request fields (e.g. { seed: 42 }); no UI - set by editing the settings file
   const [llmExtraParams, setLlmExtraParams] = React.useState(undefined);
@@ -180,7 +195,7 @@ const CheckArea = ({
   const [draftLlmMaximizeRequests, setDraftLlmMaximizeRequests] = React.useState(false);
   const [draftLlmEnableThinking, setDraftLlmEnableThinking] = React.useState(false);
   const [draftLlmUseAlignmentHistory, setDraftLlmUseAlignmentHistory] = React.useState(false);
-  const [draftLlmTemperature, setDraftLlmTemperature] = React.useState(0.7);
+  const [draftLlmTemperature, setDraftLlmTemperature] = React.useState(AI_SETTINGS_DEFAULTS.llmTemperature);
   const [draftLlmGrouping, setDraftLlmGrouping] = React.useState(1);
   const [draftAlgorithmCertainConfidence, setDraftAlgorithmCertainConfidence] = React.useState('');
   const [draftCurrentModel, setDraftCurrentModel] = React.useState('');
@@ -443,18 +458,18 @@ const CheckArea = ({
       const defaultUseLocalServer = localServerUsable;
 
       const {
-        currentModel = '',
+        currentModel = AI_SETTINGS_DEFAULTS.currentModel,
         llmSuggestionsEnabled = false,
-        llmQueryUrl = null,
+        llmQueryUrl = AI_SETTINGS_DEFAULTS.llmQueryUrl,
         llmUseLocalServer = defaultUseLocalServer,
-        llmApiToken = '',
-        llmMaximizeRequests = false,
-        llmEnableThinking = false,
-        llmUseAlignmentHistory = false,
-        llmTemperature = 0.1,
-        llmGrouping = 1,
+        llmApiToken = AI_SETTINGS_DEFAULTS.llmApiToken,
+        llmMaximizeRequests = AI_SETTINGS_DEFAULTS.llmMaximizeRequests,
+        llmEnableThinking = AI_SETTINGS_DEFAULTS.llmEnableThinking,
+        llmUseAlignmentHistory = AI_SETTINGS_DEFAULTS.llmUseAlignmentHistory,
+        llmTemperature = AI_SETTINGS_DEFAULTS.llmTemperature,
+        llmGrouping = AI_SETTINGS_DEFAULTS.llmGrouping,
         llmExtraParams: savedLlmExtraParams,
-        algorithmCertainConfidence: savedAlgorithmCertainConfidence,
+        algorithmCertainConfidence: savedAlgorithmCertainConfidence = AI_SETTINGS_DEFAULTS.algorithmCertainConfidence,
         suggestionsEnabled = true,
         suggestionsExpanded = true,
       } = data || {};
@@ -469,7 +484,7 @@ const CheckArea = ({
       setLlmMaximizeRequests(llmMaximizeRequests);
       setLlmEnableThinking(!!llmEnableThinking);
       setLlmUseAlignmentHistory(!!llmUseAlignmentHistory);
-      setLlmTemperature(Number.isFinite(Number(llmTemperature)) ? Number(llmTemperature) : 0.7);
+      setLlmTemperature(Number.isFinite(Number(llmTemperature)) ? Number(llmTemperature) : AI_SETTINGS_DEFAULTS.llmTemperature);
       setLlmGrouping(normalizeLlmGrouping(llmGrouping));
       setLlmExtraParams(savedLlmExtraParams);
       setAlgorithmCertainConfidence(normalizeAlgorithmCertainConfidence(savedAlgorithmCertainConfidence));
@@ -1082,6 +1097,24 @@ const CheckArea = ({
   }
 
   /**
+   * Resets the draft settings in the configure AI dialog to their defaults, except the AI server URL
+   * and API token, which are kept so the user doesn't have to enter them again. Nothing is saved
+   * until the user clicks Save, so Cancel still keeps the current settings.
+   */
+  function resetAiDialogToDefaults() {
+    setDraftLlmUseLocalServer(localServerAvailable);
+    setDraftLlmMaximizeRequests(AI_SETTINGS_DEFAULTS.llmMaximizeRequests);
+    setDraftLlmEnableThinking(AI_SETTINGS_DEFAULTS.llmEnableThinking);
+    setDraftLlmUseAlignmentHistory(AI_SETTINGS_DEFAULTS.llmUseAlignmentHistory);
+    setDraftLlmTemperature(AI_SETTINGS_DEFAULTS.llmTemperature);
+    setDraftLlmGrouping(AI_SETTINGS_DEFAULTS.llmGrouping);
+    setDraftAlgorithmCertainConfidence(AI_SETTINGS_DEFAULTS.algorithmCertainConfidence ?? '');
+    setDraftCurrentModel(AI_SETTINGS_DEFAULTS.currentModel);
+    // the model list may be for a different server if use local server changed
+    setDraftAvailableModels(null);
+  }
+
+  /**
    * Saves draft AI configuration (URL, use local server, API token, maximize requests, enable thinking,
    * use word alignments, temperature, grouping,
    * algorithm certain confidence, and model)
@@ -1531,6 +1564,18 @@ const CheckArea = ({
                           style={{ cursor: fetchingModels ? 'default' : 'pointer' }}
                         >
                           {fetchingModels ? translate('suggestions.getting_models') : translate('suggestions.get_models')}
+                        </button>
+                      </div>
+
+                      <div>
+                        <button
+                          type='button'
+                          title={translate('suggestions.reset_ai_defaults_tooltip')}
+                          onClick={resetAiDialogToDefaults}
+                          disabled={fetchingModels}
+                          style={{ cursor: fetchingModels ? 'default' : 'pointer' }}
+                        >
+                          {translate('suggestions.reset_ai_defaults')}
                         </button>
                       </div>
                     </div>

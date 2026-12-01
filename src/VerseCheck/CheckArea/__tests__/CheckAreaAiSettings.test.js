@@ -121,3 +121,74 @@ describe('CheckArea configure AI dialog: use word alignments', () => {
     expect(calls[calls.length - 1][0].llmUseAlignmentHistory).toBe(true);
   });
 });
+
+describe('CheckArea configure AI dialog: reset to defaults', () => {
+  beforeEach(() => {
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    console.log.mockRestore();
+  });
+
+  const savedSettings = {
+    suggestionsEnabled: true,
+    llmQueryUrl: 'http://example.test/v1',
+    llmApiToken: 'secret',
+    llmMaximizeRequests: true,
+    llmEnableThinking: true,
+    llmUseAlignmentHistory: true,
+    llmTemperature: 0.9,
+    llmGrouping: 5,
+    algorithmCertainConfidence: 80,
+    currentModel: 'some-model',
+  };
+
+  async function clickButton(wrapper, text) {
+    await act(async () => {
+      wrapper.find('button').filterWhere(button => button.text() === text).simulate('click');
+      await flush();
+    });
+    wrapper.update();
+  }
+
+  test('resets the dialog fields except URL and token, and saving saves the defaults', async () => {
+    const { wrapper, saveSettingsForChecking } = await mountWithSettings(savedSettings);
+    await openDialog(wrapper);
+    expect(findDialogCheckbox(wrapper, 'suggestions.enable_thinking').prop('checked')).toBe(true);
+
+    await clickButton(wrapper, 'suggestions.reset_ai_defaults');
+
+    expect(findDialogCheckbox(wrapper, 'suggestions.enable_thinking').prop('checked')).toBe(false);
+    expect(findDialogCheckbox(wrapper, 'suggestions.maximize_requests').prop('checked')).toBe(false);
+    expect(findDialogCheckbox(wrapper, 'suggestions.use_alignment_history').prop('checked')).toBe(false);
+
+    await clickButton(wrapper, 'suggestions.save');
+
+    const [saved] = saveSettingsForChecking.mock.calls[saveSettingsForChecking.mock.calls.length - 1];
+
+    expect(saved).toMatchObject({
+      llmQueryUrl: 'http://example.test/v1',
+      llmApiToken: 'secret',
+      llmMaximizeRequests: false,
+      llmEnableThinking: false,
+      llmUseAlignmentHistory: false,
+      llmTemperature: 0.1,
+      llmGrouping: 1,
+      algorithmCertainConfidence: undefined,
+      currentModel: 'local-model',
+    });
+  });
+
+  test('cancel after reset keeps the saved settings', async () => {
+    const { wrapper, saveSettingsForChecking } = await mountWithSettings(savedSettings);
+    await openDialog(wrapper);
+    await clickButton(wrapper, 'suggestions.reset_ai_defaults');
+    const callsBefore = saveSettingsForChecking.mock.calls.length;
+    await clickButton(wrapper, 'suggestions.cancel');
+
+    expect(saveSettingsForChecking.mock.calls.length).toBe(callsBefore);
+    await openDialog(wrapper);
+    expect(findDialogCheckbox(wrapper, 'suggestions.enable_thinking').prop('checked')).toBe(true);
+  });
+});
