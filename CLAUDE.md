@@ -15,11 +15,6 @@ components in a browser during local development (it is not part of the publishe
 - `npm run setup` — one-shot bootstrap: installs deps, builds, `npm link`s this package, then installs/links it into
   `tc-ui-toolkit-test`. Use this the first time you set up the repo.
 - `npm test` — runs `eslint ./src && jest`. This is what CI runs; always run it before considering work done.
-- `npm run lint` / `npm run lint:fix` — ESLint over `src/` only.
-- Single test file: `npx jest path/to/Component.test.js`
-- Single test by name: `npx jest -t "test name substring"`
-- `npm run build` — Babel-compiles `src/` to `lib/` (this is the `main` entry published to npm; `prepare`/
-  `prepublishOnly` run this automatically).
 - `npm start` (or `npm run render-ui`) — webpack-bundles `src/` to `dist/bundle.js` and starts the
   `tc-ui-toolkit-test` app so you can see components rendered live. `npm run webpack:w` watches and rebuilds on
   change (run this in one terminal, `cd tc-ui-toolkit-test && npm start` in a second, per the README's two-terminal
@@ -44,24 +39,13 @@ when adding new logic rather than inlining everything into the component file.
 
 `src/index.js` is the single barrel file that defines what the package exports — anything not re-exported there is
 private to the library. When adding a new component or helper meant for consumers (translationCore or tools), it
-must be added here explicitly. Notable exports beyond components: `TcuiThemeProvider`/`createTcuiTheme` (Material-UI
-theming re-exports), and helper namespaces like `lexiconHelpers`, `verseHelpers`.
+must be added here explicitly.
 
-### Major component areas
+### VerseCheck
 
-- `VerseCheck` — the core "checking" UI (translationHelps validation workflow): composed of `ActionsArea`,
-  `CheckArea` (which itself composes `DefaultArea`/`SelectionArea`/`InstructionsArea`/`EditVerseArea`/`CommentArea`
-  depending on `mode`), `SaveArea`, `DialogComponent`, `IconIndicators`. Driven almost entirely by props passed down
-  from the consuming app (translationCore) — there's no internal data-fetching or global state; behavior (save,
-  cancel, comment, edit, selection validation, suggestions, etc.) is delegated to callback props.
-- `ScripturePane` — scripture display/editing panes (`Pane`, `Panes`, `Verse`, `AddBibleButton`, `AddPaneModal`,
-  `ExpandedScripturePaneModal`), with a large `helpers/` module for USFM parsing, lexicon lookups, string/highlight
-  utilities.
-- `GroupMenu` / `GroupedMenu` — sidebar/menu components for navigating groups of checks, each with their own
-  filtering sub-components.
-- `TranslationHelps`, `CommentsDialog`, `VerseEditor`, `WordLexiconDetails`, `Bookmark`, `DropdownMenu`,
-  `FontSelectionMenu`, `FontSizeSlider` — smaller standalone components, each self-contained per the folder
-  convention above.
+Driven almost entirely by props passed down from the consuming app (translationCore) — there's no internal
+data-fetching or global state; behavior (save, cancel, comment, edit, selection validation, suggestions, etc.) is
+delegated to callback props.
 
 ### Peer dependencies
 
@@ -70,16 +54,9 @@ theming re-exports), and helper namespaces like `lexiconHelpers`, `verseHelpers`
 `string-punctuation-tokenizer`, and `word-aligner` as `externals` for the same reason. Don't move these into
 `dependencies`.
 
-### Testing
-
-Jest + Enzyme (React 16 adapter) with snapshot testing (`__snapshots__` folders alongside tests). `jest.setup.js`
-wires up `jest-enzyme`. CSS imports are mocked via `jest-css-modules` (see `moduleNameMapper` in `package.json`).
-Tests are colocated either as `Component.test.js` next to the component or grouped under a `__tests__`/`__test__`
-folder for a feature area's helpers.
-
 ## Local end-to-end workflow
 
-Because this package is consumed via `npm link` (not a live monorepo), verifying a change against real usage
+translationCore installs this package from npm (not a live monorepo), so verifying a change against real usage
 requires either the `tc-ui-toolkit-test` harness (`npm start`, edit `tc-ui-toolkit-test/src/App.js` to import and
-render the component being changed) or linking into a local translationCore checkout. See the README's "Git Branch
-Management" section for the full branch/link/publish cycle used to land a feature into translationCore.
+render the component being changed) or installing your pushed branch in a local translationCore checkout
+(`npm i unfoldingWord/tc-ui-toolkit#<branch>`). See the README's "Git Branch Management" section for the full cycle.

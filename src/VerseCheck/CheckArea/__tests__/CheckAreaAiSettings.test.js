@@ -81,16 +81,16 @@ describe('CheckArea configure AI dialog: use word alignments', () => {
     console.log.mockRestore();
   });
 
-  test('is off when never saved, and saving the dialog saves it checked', async () => {
+  test('is on when never saved, and saving the dialog saves it unchecked', async () => {
     const { wrapper, saveSettingsForChecking } = await mountWithSettings({ suggestionsEnabled: true });
     await openDialog(wrapper);
     const checkbox = findDialogCheckbox(wrapper, 'suggestions.use_alignment_history');
 
     expect(checkbox).toHaveLength(1);
-    expect(checkbox.prop('checked')).toBe(false);
+    expect(checkbox.prop('checked')).toBe(true);
 
     await act(async () => {
-      checkbox.simulate('change', { target: { checked: true } });
+      checkbox.simulate('change', { target: { checked: false } });
       await flush();
     });
     wrapper.update();
@@ -101,7 +101,7 @@ describe('CheckArea configure AI dialog: use word alignments', () => {
     });
 
     const [saved, noRestart] = saveSettingsForChecking.mock.calls[saveSettingsForChecking.mock.calls.length - 1];
-    expect(saved.llmUseAlignmentHistory).toBe(true);
+    expect(saved.llmUseAlignmentHistory).toBe(false);
     expect(noRestart).toBe(true);
   });
 
@@ -137,7 +137,7 @@ describe('CheckArea configure AI dialog: reset to defaults', () => {
     llmApiToken: 'secret',
     llmMaximizeRequests: true,
     llmEnableThinking: true,
-    llmUseAlignmentHistory: true,
+    llmUseAlignmentHistory: false,
     llmTemperature: 0.9,
     llmGrouping: 5,
     algorithmCertainConfidence: 80,
@@ -156,12 +156,13 @@ describe('CheckArea configure AI dialog: reset to defaults', () => {
     const { wrapper, saveSettingsForChecking } = await mountWithSettings(savedSettings);
     await openDialog(wrapper);
     expect(findDialogCheckbox(wrapper, 'suggestions.enable_thinking').prop('checked')).toBe(true);
+    expect(findDialogCheckbox(wrapper, 'suggestions.use_alignment_history').prop('checked')).toBe(false);
 
     await clickButton(wrapper, 'suggestions.reset_ai_defaults');
 
     expect(findDialogCheckbox(wrapper, 'suggestions.enable_thinking').prop('checked')).toBe(false);
     expect(findDialogCheckbox(wrapper, 'suggestions.maximize_requests').prop('checked')).toBe(false);
-    expect(findDialogCheckbox(wrapper, 'suggestions.use_alignment_history').prop('checked')).toBe(false);
+    expect(findDialogCheckbox(wrapper, 'suggestions.use_alignment_history').prop('checked')).toBe(true);
 
     await clickButton(wrapper, 'suggestions.save');
 
@@ -172,7 +173,7 @@ describe('CheckArea configure AI dialog: reset to defaults', () => {
       llmApiToken: 'secret',
       llmMaximizeRequests: false,
       llmEnableThinking: false,
-      llmUseAlignmentHistory: false,
+      llmUseAlignmentHistory: true,
       llmTemperature: 0.1,
       llmGrouping: 1,
       algorithmCertainConfidence: undefined,
