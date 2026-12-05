@@ -82,71 +82,126 @@ Out of scope: ScripturePane (it has its own per-pane `fontSize`) and `VerseEdito
 
 ---
 
-# Part 2: Gateway-language font and size in the lexicon popover
+# Part 2: Gateway-language lexicon font and size in the lexicon popover (tc-ui-toolkit)
 
 ## Context
 
-Clicking an original-language word in the Scripture Pane (`onWordClick` in
-`src/ScripturePane/helpers/htmlElementsHelpers.js`) opens a popover via translationCore's `showPopover`:
+Clicking an original-language word opens a lexicon popover. In the Scripture Pane this goes through
+`onWordClick` in `src/ScripturePane/helpers/htmlElementsHelpers.js`. wordAlignment renders
+`<WordLexiconDetails>` itself in `PrimaryToken.js`.
 - Title and lemma: original language (fixed `1.2em`, or `1.7em` for Hebrew). No change.
-- Labels (lemma, morphology, strongs, lexicon) and morphology text: localized UI text. No change.
+- Labels and morphology text: localized UI text. No change.
 - The **lexicon** entry (`generateDataSegment(translate('lexicon'), lexicon, true)` in `generateWordPart`,
   `src/WordLexiconDetails/WordLexiconDetails.js`): **gateway language**, but currently has no font class and
   a fixed `1.0em`.
 
-Nothing in the toolkit knows about a gateway-language font today, so translationCore has to pass one in.
-Because the popover is drawn outside the pane, CSS sizes don't carry into it, so both values must be set
-explicitly on the lexicon text.
+The toolkit never reads resource files. The tools (checking-tool-wrapper and wordAlignment) read each
+gateway-language lexicon's `config.json` (Part 3) and pass the settings in as props. The popover is drawn
+outside the pane, so CSS sizes don't carry into it, and the values have to be set explicitly.
 
-## Approach
+## New prop: `lexiconConfigs`
 
-### New props, mirroring the target-language pair
-- `gatewayLanguageFont` (raw font name, same form as `targetLanguageFont`; turned into a class with the
-  existing `getFontClassName` from `src/common/fontUtils.js`).
-- `gatewayLanguageFontSize` (percent string such as `'120%'`, same form as `targetLanguageFontSize`).
+The config is per lexicon (Greek `ugl` and Hebrew `uhl` can differ), so it's one object keyed by lexicon id:
 
-Both are optional and default to no class and `'100%'`, so current callers and snapshots behave the same
-when they're not supplied. `WordLexiconDetails` is a public export, so it must keep working without them.
+```js
+lexiconConfigs: {
+  ugl: { font: 'NotoSansArabic', fontSize: 120 }, // same shapes as config.json (Part 3)
+  uhl: { font: 'NotoSansArabic', fontSize: 120 },
+}
+```
 
-### Plumbing (ScripturePane → popover)
-1. `src/ScripturePane/ScripturePane.js`: accept `gatewayLanguageFont` and `gatewayLanguageFontSize`
-   (propTypes, JSDoc), and pass them to `Panes` and `ExpandedScripturePaneModal`.
-2. `src/ScripturePane/Panes/index.js` and `ExpandedScripturePaneModal/index.js` → `ChapterView/index.js` →
-   `ChapterView/VerseRow/index.js`: pass them down to the `verseArray(...)` calls.
-3. `verseArray` in `src/ScripturePane/helpers/verseHelpers.js`: this is a public export via `verseHelpers`, so
-   add one **trailing** optional parameter, `lexiconFontSettings = {}` (`{ gatewayLanguageFont,
-   gatewayLanguageFontSize }`), instead of reordering arguments. Forward it to `onWordClick`.
-4. `onWordClick`: add the same trailing parameter, compute
-   `gatewayLanguageFontClassName = getFontClassName(gatewayLanguageFont)`, and pass
-   `gatewayLanguageFontClassName` and `gatewayLanguageFontSize` to `<WordLexiconDetails>`.
+It's optional. A missing entry means no font class and `100%`, so current output and snapshots don't change.
+`WordLexiconDetails` is a public export used directly by wordAlignment, so it must keep working without it.
 
-### WordLexiconDetails
-- New optional props `gatewayLanguageFontClassName` (string) and `gatewayLanguageFontSize` (string,
-  default `'100%'`).
-- Thread them through `generateWordLexiconDetails` → `generateWordPart`. The function is passed in as a
-  callback (a test seam), so add the values as one trailing options object to keep the positional signature
-  stable.
-- `generateDataSegment`: add an optional `className` parameter applied to the value `<span>`. Use it only for
-  the lexicon line: `generateDataSegment(translate('lexicon'), lexicon, true, gatewayLanguageFontSize,
-  gatewayLanguageFontClassName)`. The lemma, morphology and strongs lines are unchanged.
+## Changes
+1. `src/common/fontUtils.js`: add `getLexiconFontProps(lexiconConfigs, lexiconId)`, which returns
+   `{ className: getFontClassName(cfg.font), fontSize: cfg.fontSize ? `${cfg.fontSize}%` : '100%' }`.
+   It reuses `getFontClassName`.
+2. `WordLexiconDetails`: accept `lexiconConfigs` (PropTypes object, optional).
+   - `generateWordLexiconDetails` already gets the per-part strong's number. Use
+     `lexiconHelpers.lexiconIdFromStrongs(strong)` (already in `getStrongsAndLexicon`) to pick that part's
+     config, so a word whose parts are Greek and Hebrew gets the right font for each.
+   - Pass the result to `generateWordPart` as one trailing options object (it's a callback/test seam, so keep
+     the positional arguments as they are).
+   - `generateDataSegment`: add an optional `className` for the value `<span>`, used only for the lexicon line.
+3. Scripture Pane plumbing: `ScripturePane.js` accepts `lexiconConfigs` and passes it to `Panes` and
+   `ExpandedScripturePaneModal` → `ChapterView` → `VerseRow`, then to `verseArray(...)`. `verseArray` is a
+   public export (`verseHelpers`), so it gets one **trailing** optional parameter. `onWordClick` gets the same
+   trailing parameter and passes `lexiconConfigs` to `<WordLexiconDetails>`.
+
+Known limitation: tools fall back to the English lexicon **per entry** when the gateway-language lexicon
+lacks one, and that English text would still get the gateway-language font. That's acceptable because
+gateway-language fonts generally include Latin script. If it turns out to matter, a later change could have
+`getLexiconData` mark fallback entries.
 
 ## Critical files
-- `src/WordLexiconDetails/WordLexiconDetails.js` (+ `WordLexiconDetails.test.js`)
+- `src/WordLexiconDetails/WordLexiconDetails.js` (+ test), `src/common/fontUtils.js` (+ test)
 - `src/ScripturePane/helpers/htmlElementsHelpers.js`, `src/ScripturePane/helpers/verseHelpers.js`
-- `src/ScripturePane/ScripturePane.js`, `src/ScripturePane/Panes/index.js`
-- `src/ScripturePane/ExpandedScripturePaneModal/index.js`, `.../ChapterView/index.js`,
-  `.../ChapterView/VerseRow/index.js`
-
-Follow-up in translationCore (not this repo): supply `gatewayLanguageFont` and `gatewayLanguageFontSize`
-to `ScripturePane`.
+- `src/ScripturePane/ScripturePane.js`, `Panes/index.js`, `ExpandedScripturePaneModal/index.js`,
+  `.../ChapterView/index.js`, `.../ChapterView/VerseRow/index.js`
 
 ## Verification
-1. `WordLexiconDetails.test.js`: with the new props, the lexicon span has the class and `font-size`, and
-   lemma/morphology are unchanged. Without them, the output matches the current snapshot.
-2. A test for `onWordClick` (with a mocked `showPopover`) checking that the details element receives the
-   class and size, including `'default'` font → no class.
-3. `npm test`. Existing snapshots should not change, because the defaults match current output. Review any
-   snapshot diff before running `npx jest -u`.
-4. Manual: in `tc-ui-toolkit-test`, render `ScripturePane` with a UGNT pane, `gatewayLanguageFont` set to a
-   distinctive font, and `gatewayLanguageFontSize='150%'`. Click a Greek word and confirm only the lexicon
-   text changes.
+1. `WordLexiconDetails.test.js`: with `lexiconConfigs`, the lexicon span has the class and size, and
+   lemma/morphology are unchanged. A mixed Greek/Hebrew multipart word uses each lexicon's own config.
+   Without the prop, output matches the existing snapshot.
+2. `fontUtils` test for `getLexiconFontProps`: missing config, `'default'` font, and size set and unset.
+3. `npm test`. Snapshots should not change; review any diff before running `npx jest -u`.
+4. Manual: in the `tc-ui-toolkit-test` harness, pass `lexiconConfigs` with a distinctive font and 150%,
+   click a Greek word, and confirm only the lexicon text changes.
+
+---
+
+# Part 3: Read lexicon `config.json` in the tools (checking-tool-wrapper, wordAlignment)
+
+## config.json
+
+Packaging: `config.json` goes at the **root of the lexicon resource's `contents.zip`**, next to the
+`content/` folder (for example `tcResources/es-419/lexicons/ugl/v0.1_Door43-Catalog/contents.zip`).
+translationCore's `extractZippedResourceContent` (`src/js/helpers/ResourcesHelpers.js`) already unzips
+`contents.zip` into the version folder with `extractAllTo(versionPath)`, so no extraction changes are needed.
+After install, the file is at:
+`resources/<lang>/lexicons/<ugl|uhl>/<version>/config.json`
+
+Don't put it inside `content/`: that folder holds only the numbered entry files (`<entryId>.json`).
+
+```json
+{ "font": "NotoSansArabic", "fontSize": 120 }
+```
+- `font`: a font name in the same form as the project font (rendered via the `<font>-text` CSS class that
+  translationCore defines). Missing or `"default"` means no class.
+- `fontSize`: a percent number, like the font-size slider's value. Missing means 100.
+- Unknown keys are ignored. A missing or unparsable file means no settings, with a `console.warn`.
+
+Because the file ships inside `contents.zip`, every lexicon version that should be styled must include it when its zip is built. A new version without one falls back to no class and 100%. Add `config.json` to the existing es-419 and ar `ugl` and `uhl` zips in `translationCore/tcResources` as part of this work. Lexicons are not downloaded by `tc-source-content-updater`; they ship only in `translationCore/tcResources`, so those zips are the only place `config.json` needs to be added. No updater changes are needed.
+
+## Loader (both copies of `lexiconHelpers.js`)
+- `checking-tool-wrapper/src/helpers/lexiconHelpers.js`
+- `translationCore/src/tC_apps/wordAlignment/src/utils/lexiconHelpers.js`
+
+Add next to the existing `readLexiconEntry` (reusing its `USER_RESOURCES_PATH` + `getLatestVersion` path
+resolution):
+- `readLexiconConfig(languageId, lexiconId)`: reads `config.json` from the latest version folder of that
+  language's lexicon, and returns `{ font, fontSize }` or `{}`. Memoized by version path, so it's read once
+  per session per lexicon version.
+- `getLexiconConfigsForLanguage(languageId)`: returns `{ ugl: readLexiconConfig(languageId, 'ugl'), uhl:
+  readLexiconConfig(languageId, 'uhl') }`.
+
+## Passing the configs to the toolkit
+- checking-tool-wrapper `src/components/ScripturePaneWrapper.js`: memoize on `gatewayLanguageCode`
+  (like `getLexiconData`) and pass `lexiconConfigs` to `<ScripturePane>`.
+- wordAlignment `containers/ScripturePaneContainer.js`: same, passed to `<ScripturePane>`.
+- wordAlignment `components/AlignmentGrid.js` → `PrimaryToken.js`: compute it alongside the cached
+  `getLexiconData(gatewayLanguageCode)`, pass it down, and add `lexiconConfigs` to the
+  `<WordLexiconDetails>` it renders.
+
+## Ordering
+1. Publish tc-ui-toolkit Part 2 (beta bump).
+2. Update the tc-ui-toolkit dependency in checking-tool-wrapper and translationCore, then land the Part 3
+   changes in each.
+
+## Verification
+- Unit tests in each repo for `readLexiconConfig`: file present, missing, bad JSON, latest version chosen,
+  memoized (fs is read once).
+- Manual in translationCore: add `config.json` to the root of `tcResources/es-419/lexicons/ugl/<latest>/contents.zip`, delete the user copy under `~/translationCore/resources/es-419/lexicons/ugl` so it re-copies and unzips, confirm `config.json` lands in the version folder, open a
+  translationWords check and wordAlignment with gateway language es-419, click a Greek word in the Scripture
+  Pane and in the alignment grid, and confirm the lexicon text uses the configured font and size.
