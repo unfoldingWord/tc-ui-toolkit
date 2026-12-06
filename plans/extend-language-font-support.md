@@ -82,7 +82,7 @@ Out of scope: ScripturePane (it has its own per-pane `fontSize`) and `VerseEdito
 
 ---
 
-# Part 2: Gateway-language lexicon font and size in the lexicon popover (tc-ui-toolkit)
+# Part 2: Gateway-language lexicon font, size and direction in the lexicon popover (tc-ui-toolkit)
 
 ## Context
 
@@ -92,11 +92,16 @@ Clicking an original-language word opens a lexicon popover. In the Scripture Pan
 - Title and lemma: original language (fixed `1.2em`, or `1.7em` for Hebrew). No change.
 - Labels and morphology text: localized UI text. No change.
 - The **lexicon** entry (`generateDataSegment(translate('lexicon'), lexicon, true)` in `generateWordPart`,
-  `src/WordLexiconDetails/WordLexiconDetails.js`): **gateway language**, but currently has no font class and
-  a fixed `1.0em`.
+  `src/WordLexiconDetails/WordLexiconDetails.js`): **gateway language**, but currently has no font class,
+  a fixed `1.0em`, and no direction (so RTL gateway languages such as `ar` or `fa` inherit the popover's LTR
+  direction, which misplaces punctuation and aligns wrapped lines on the wrong side).
 
-The toolkit never reads resource files. The tools (checking-tool-wrapper and wordAlignment) read each
-gateway-language lexicon's `config.json` (Part 3) and pass the settings in as props. The popover is drawn
+The toolkit never reads resource files and has no language table. The tools (checking-tool-wrapper and
+wordAlignment) read each gateway-language lexicon's `config.json` (Part 3) and pass the settings in as props.
+The direction comes from the gateway language id, not from `config.json`: translationCore already looks it up
+with `LanguageHelpers.getLanguageByCode(gatewayLanguageCode).ltr` (`ToolContainer.js` and
+`ProjectLoadingActions.makeToolProps`) and passes it to every tool as `tc.gatewayLanguageDirection`
+(`'ltr'`/`'rtl'`). checking-tool-wrapper reads it with the `getGatewayLanguageDirection(ownProps)` selector. The popover is drawn
 outside the pane, so CSS sizes don't carry into it, and the values have to be set explicitly.
 
 ## New prop: `lexiconConfigs`
@@ -105,25 +110,42 @@ The config is per lexicon (Greek `ugl` and Hebrew `uhl` can differ), so it's one
 
 ```js
 lexiconConfigs: {
-  ugl: { font: 'NotoSansArabic', fontSize: 120 }, // same shapes as config.json (Part 3)
-  uhl: { font: 'NotoSansArabic', fontSize: 120 },
+  ugl: { font: 'NotoSansArabic', fontSize: 120, direction: 'rtl' }, // font/fontSize from config.json (Part 3)
+  uhl: { font: 'NotoSansArabic', fontSize: 120, direction: 'rtl' }, // direction from the GL id (Part 3)
 }
 ```
 
-It's optional. A missing entry means no font class and `100%`, so current output and snapshots don't change.
+`direction` is the same for every entry (it belongs to the gateway language), but carrying it in each entry
+keeps a single prop through the Scripture Pane plumbing below instead of adding a second one.
+
+It's optional. A missing entry means no font class, `100%` and no `dir` (inherit), so current output and
+snapshots don't change.
 `WordLexiconDetails` is a public export used directly by wordAlignment, so it must keep working without it.
 
 ## Changes
 1. `src/common/fontUtils.js`: add `getLexiconFontProps(lexiconConfigs, lexiconId)`, which returns
-   `{ className: getFontClassName(cfg.font), fontSize: cfg.fontSize ? `${cfg.fontSize}%` : '100%' }`.
-   It reuses `getFontClassName`.
+   `{ className: getFontClassName(cfg.font), fontSize: cfg.fontSize ? `${cfg.fontSize}%` : '100%',
+   direction: cfg.direction === 'rtl' || cfg.direction === 'ltr' ? cfg.direction : undefined }`.
+   It reuses `getFontClassName`. Any other `direction` value is ignored (inherit).
 2. `WordLexiconDetails`: accept `lexiconConfigs` (PropTypes object, optional).
    - `generateWordLexiconDetails` already gets the per-part strong's number. Use
      `lexiconHelpers.lexiconIdFromStrongs(strong)` (already in `getStrongsAndLexicon`) to pick that part's
      config, so a word whose parts are Greek and Hebrew gets the right font for each.
    - Pass the result to `generateWordPart` as one trailing options object (it's a callback/test seam, so keep
      the positional arguments as they are).
-   - `generateDataSegment`: add an optional `className` for the value `<span>`, used only for the lexicon line.
+   - `generateDataSegment`: add an optional trailing options object `{ className, direction }` for the value,
+     used only for the lexicon line:
+     - `className` goes on the value `<span>`.
+     - When `direction` is given, the value gets `dir="auto"`, so the browser picks each entry's direction from
+       its first strong character. Gateway-language text then reads in the gateway language's direction, and an
+       English fallback entry (see the limitation below) stays LTR, without the tools having to mark fallbacks.
+     - The GL `direction` chooses the layout. Inline `dir` alone only reorders the text; it doesn't change which
+       side wrapped lines align to. So when `direction === 'rtl'`, render the value as a block under the label
+       (`<div dir="auto" style={{ fontSize, textAlign: 'start' }}>`). `start` follows the resolved direction,
+       so RTL entries align right and English fallback entries align left. The localized `Lexicon:` label keeps
+       the UI direction.
+     - When `direction` is `'ltr'`, keep today's inline `<span>` and add `dir="auto"`. When `direction` is
+       missing, render exactly as today (no `dir`), so output and snapshots without the prop don't change.
 3. Scripture Pane plumbing: `ScripturePane.js` accepts `lexiconConfigs` and passes it to `Panes` and
    `ExpandedScripturePaneModal` → `ChapterView` → `VerseRow`, then to `verseArray(...)`. `verseArray` is a
    public export (`verseHelpers`), so it gets one **trailing** optional parameter. `onWordClick` gets the same
@@ -131,8 +153,14 @@ It's optional. A missing entry means no font class and `100%`, so current output
 
 Known limitation: tools fall back to the English lexicon **per entry** when the gateway-language lexicon
 lacks one, and that English text would still get the gateway-language font. That's acceptable because
-gateway-language fonts generally include Latin script. If it turns out to matter, a later change could have
-`getLexiconData` mark fallback entries.
+gateway-language fonts generally include Latin script. Direction is handled by `dir="auto"`, so fallback
+entries stay LTR. If the font matters, a later change could have `getLexiconData` mark fallback entries so they
+skip the config.
+
+`dir="auto"` caveat: it uses the first strong character of the entry. An RTL entry that starts with a Greek
+word, a Latin abbreviation or a transliteration would resolve to LTR. Check real `ar` and `fa` lexicon entries
+during manual testing. If many entries start that way, fall back to `dir={direction}` for the GL text and
+accept that English fallback entries are mis-aligned.
 
 ## Critical files
 - `src/WordLexiconDetails/WordLexiconDetails.js` (+ test), `src/common/fontUtils.js` (+ test)
@@ -142,12 +170,17 @@ gateway-language fonts generally include Latin script. If it turns out to matter
 
 ## Verification
 1. `WordLexiconDetails.test.js`: with `lexiconConfigs`, the lexicon span has the class and size, and
-   lemma/morphology are unchanged. A mixed Greek/Hebrew multipart word uses each lexicon's own config.
-   Without the prop, output matches the existing snapshot.
-2. `fontUtils` test for `getLexiconFontProps`: missing config, `'default'` font, and size set and unset.
+   lemma/morphology are unchanged. With `direction: 'rtl'`, the lexicon value is a block with `dir="auto"` and
+   the label is unchanged. With `'ltr'`, it stays an inline span with `dir="auto"`. Without a direction, there
+   is no `dir`. A mixed Greek/Hebrew
+   multipart word uses each lexicon's own config. Without the prop, output matches the existing snapshot.
+2. `fontUtils` test for `getLexiconFontProps`: missing config, `'default'` font, size set and unset, and
+   direction `'rtl'`, `'ltr'`, missing and invalid (→ `undefined`).
 3. `npm test`. Snapshots should not change; review any diff before running `npx jest -u`.
 4. Manual: in the `tc-ui-toolkit-test` harness, pass `lexiconConfigs` with a distinctive font and 150%,
-   click a Greek word, and confirm only the lexicon text changes.
+   click a Greek word, and confirm only the lexicon text changes. Repeat with `direction: 'rtl'` and Arabic
+   lexicon text: it should be right-aligned with correct punctuation placement, and the label should stay in
+   the UI direction. An English entry with the same config should stay left-aligned.
 
 ---
 
@@ -183,16 +216,30 @@ resolution):
 - `readLexiconConfig(languageId, lexiconId)`: reads `config.json` from the latest version folder of that
   language's lexicon, and returns `{ font, fontSize }` or `{}`. Memoized by version path, so it's read once
   per session per lexicon version.
-- `getLexiconConfigsForLanguage(languageId)`: returns `{ ugl: readLexiconConfig(languageId, 'ugl'), uhl:
-  readLexiconConfig(languageId, 'uhl') }`.
+- `getLexiconConfigsForLanguage(languageId, direction)`: returns `{ ugl: { ...readLexiconConfig(languageId,
+  'ugl'), direction }, uhl: { ...readLexiconConfig(languageId, 'uhl'), direction } }`. `direction` is the
+  gateway language's direction (below). It is added even when there is no `config.json`, so RTL lexicons get
+  the right direction without a config file. Don't mutate the memoized config objects.
+
+### Gateway-language direction
+Don't read direction from `config.json` or from the lexicon's `manifest`. Use the GL direction that
+translationCore already looks up from the language id (`LanguageHelpers.getLanguageByCode(code).ltr`) and
+passes as `tc.gatewayLanguageDirection`:
+- checking-tool-wrapper: the existing `getGatewayLanguageDirection(ownProps)` selector
+  (`src/selectors/index.js`, defaults to `'ltr'`).
+- wordAlignment: add `getGatewayLanguageDirection = (ownProps) => ownProps.tc.gatewayLanguageDirection ||
+  'ltr'` next to `getGatewayLanguageCode` in `src/state/selectors.js`.
+Neither tool needs its own language table.
 
 ## Passing the configs to the toolkit
-- checking-tool-wrapper `src/components/ScripturePaneWrapper.js`: memoize on `gatewayLanguageCode`
-  (like `getLexiconData`) and pass `lexiconConfigs` to `<ScripturePane>`.
+- checking-tool-wrapper `src/components/ScripturePaneWrapper.js`: add `gatewayLanguageDirection` to
+  `mapStateToProps` (from the selector), memoize `getLexiconConfigsForLanguage(gatewayLanguageCode,
+  gatewayLanguageDirection)` on both values (like `getLexiconData`), and pass `lexiconConfigs` to
+  `<ScripturePane>`.
 - wordAlignment `containers/ScripturePaneContainer.js`: same, passed to `<ScripturePane>`.
 - wordAlignment `components/AlignmentGrid.js` → `PrimaryToken.js`: compute it alongside the cached
-  `getLexiconData(gatewayLanguageCode)`, pass it down, and add `lexiconConfigs` to the
-  `<WordLexiconDetails>` it renders.
+  `getLexiconData(gatewayLanguageCode)` (cache key includes the direction), pass it down, and add
+  `lexiconConfigs` to the `<WordLexiconDetails>` it renders.
 
 ## Ordering
 1. Publish tc-ui-toolkit Part 2 (beta bump).
@@ -201,7 +248,11 @@ resolution):
 
 ## Verification
 - Unit tests in each repo for `readLexiconConfig`: file present, missing, bad JSON, latest version chosen,
-  memoized (fs is read once).
+  memoized (fs is read once). For `getLexiconConfigsForLanguage`: `direction` is added to both entries with
+  and without a `config.json`, and the memoized objects aren't mutated.
 - Manual in translationCore: add `config.json` to the root of `tcResources/es-419/lexicons/ugl/<latest>/contents.zip`, delete the user copy under `~/translationCore/resources/es-419/lexicons/ugl` so it re-copies and unzips, confirm `config.json` lands in the version folder, open a
   translationWords check and wordAlignment with gateway language es-419, click a Greek word in the Scripture
-  Pane and in the alignment grid, and confirm the lexicon text uses the configured font and size.
+  Pane and in the alignment grid, and confirm the lexicon text uses the configured font and size. Repeat with
+  gateway language `ar` (RTL), with and without `config.json`, and confirm the lexicon text is right-to-left.
+  Also find an entry that falls back to English and confirm it is left-to-right, and look through several real
+  entries for ones that start with Greek or Latin text (the `dir="auto"` caveat).
