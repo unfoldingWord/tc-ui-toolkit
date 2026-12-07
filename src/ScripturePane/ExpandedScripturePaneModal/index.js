@@ -73,6 +73,7 @@ function ExpandedScripturePaneModal({
   selections,
   showPopover,
   getLexiconData,
+  lexiconConfigs,
   editTargetVerse,
   targetLanguageFont,
   currentPaneSettings,
@@ -190,6 +191,7 @@ function ExpandedScripturePaneModal({
           selections={selections}
           showPopover={showPopover}
           getLexiconData={getLexiconData}
+          lexiconConfigs={lexiconConfigs}
           showTargetUsfm={showTargetUsfm}
         />
       </DialogContent>
@@ -215,6 +217,8 @@ ExpandedScripturePaneModal.propTypes = {
   selections: PropTypes.array.isRequired,
   primaryLabel: PropTypes.string.isRequired,
   getLexiconData: PropTypes.func.isRequired,
+  // optional gateway-language lexicon font settings keyed by lexicon id, e.g. { ugl: { font, fontSize } }
+  lexiconConfigs: PropTypes.object,
   editTargetVerse: PropTypes.func.isRequired,
   currentPaneSettings: PropTypes.array.isRequired,
   projectDetailsReducer: PropTypes.object.isRequired,
@@ -234,6 +238,7 @@ function areEqual(prevProps, nextProps) {
   */
   return deepEqual(prevProps.bibles, nextProps.bibles) &&
     deepEqual(prevProps.currentPaneSettings, nextProps.currentPaneSettings) &&
+    deepEqual(prevProps.lexiconConfigs, nextProps.lexiconConfigs) &&
     (prevProps.editVerseRef === nextProps.editVerseRef);
 }
 

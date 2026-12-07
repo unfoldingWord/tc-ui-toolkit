@@ -16,6 +16,9 @@ import './CheckArea.styles.css';
 import { delay } from '../../ScripturePane/helpers/utils';
 import * as selectionHelpers from '../helpers/selectionHelpers';
 import { buildTranslateSelectionPrompt, getSelectionsText } from '../helpers/aiTranslateHelpers';
+import { PLACEHOLDER_MARKER, splitOnPlaceholder } from '../helpers/placeholderHelpers';
+import { getFontClassName, getTargetLanguageFontSize } from '../../common/fontUtils';
+import TargetLanguageText from '../../common/TargetLanguageText';
 
 // let counter = 0;
 
@@ -160,6 +163,8 @@ const CheckArea = ({
   gatewayLanguageCode,
   defaultAlgorithmCertainConfidence, // consuming app's default, shown when no confidence is set
 }) => {
+  const targetLanguageFontClassName = getFontClassName(targetLanguageFont);
+  const targetLanguageFontSize = getTargetLanguageFontSize(toolsSettings);
   const [bestSuggestions, setBestSuggestions] = React.useState(null);
   const [suggestionsEnabled, setSuggestionsEnabled] = React.useState(false);
   const [llmSuggestionsEnabled, setLlmSuggestionsEnabled] = React.useState(false);
@@ -922,8 +927,6 @@ const CheckArea = ({
 
   switch (mode) {
   case 'edit':
-    var fontSize = (toolsSettings['CheckArea'] && toolsSettings['CheckArea'].fontSize) || 100;
-
     modeArea = (
       <EditVerseArea
         tags={tags}
@@ -935,7 +938,7 @@ const CheckArea = ({
         languageDirection={targetLanguageDirection}
         translate={translate}
         targetLanguageFont={targetLanguageFont}
-        targetLanguageFontSize={`${fontSize}%`}
+        targetLanguageFontSize={targetLanguageFontSize}
       />
     );
     break;
@@ -962,6 +965,7 @@ const CheckArea = ({
           translate={translate}
           invalidated={invalidated}
           targetLanguageFont={targetLanguageFont}
+          targetLanguageFontSize={targetLanguageFontSize}
           targetLanguageDirection={targetLanguageDirection}
         />
       </div>);
@@ -981,6 +985,7 @@ const CheckArea = ({
           invalidated={invalidated}
           nothingToSelect={nothingToSelect}
           targetLanguageFont={targetLanguageFont}
+          targetLanguageFontSize={targetLanguageFontSize}
           targetLanguageDirection={targetLanguageDirection}
         />
       </div>
@@ -1176,11 +1181,15 @@ const CheckArea = ({
     const hasSelections = !!suggestion?.selections?.length;
 
     function generateSuggestionLine() {
-      const suggestionItem = translate('suggestions.suggestion_item', {
+      const selectionsText = suggestion.selections.map(selection => selection.text).join(', ');
+      const translateSuggestionItem = selectionsValue => translate('suggestions.suggestion_item', {
         number: index + 1,
-        selections: suggestion.selections.map(selection => selection.text).join(', '),
+        selections: selectionsValue,
         confidence: suggestion.confidence || 0,
       });
+      // translate with a marker in place of the selections so the selections can be rendered in the
+      // target-language font and size while keeping the locale's word order
+      const parts = splitOnPlaceholder(translateSuggestionItem(PLACEHOLDER_MARKER));
       let source = 'AI';
 
       if (suggestion.isAlgorithmSuggestion) {
@@ -1191,8 +1200,21 @@ const CheckArea = ({
         }
       }
 
-      const suggestionLine = suggestionItem + ' ' + source;
-      return suggestionLine;
+      if (!parts) { // locale string has no {selections}, so fall back to the plain string
+        return translateSuggestionItem(selectionsText) + ' ' + source;
+      }
+      return [
+        parts.before,
+        <TargetLanguageText
+          key="selections"
+          fontClassName={targetLanguageFontClassName}
+          fontSize={targetLanguageFontSize}
+          dir={targetLanguageDirection}
+        >
+          {selectionsText}
+        </TargetLanguageText>,
+        parts.after + ' ' + source,
+      ];
     }
 
     return <div key={index}>
@@ -1679,9 +1701,13 @@ const CheckArea = ({
                 }}>
                   <div>
                     <strong>{translate('suggestions.translate_selection_source')}</strong>{' '}
-                    <span style={targetLanguageFont ? { fontFamily: targetLanguageFont } : undefined}>
+                    <TargetLanguageText
+                      fontClassName={targetLanguageFontClassName}
+                      fontSize={targetLanguageFontSize}
+                      dir={targetLanguageDirection}
+                    >
                       {translation?.selectionText}
-                    </span>
+                    </TargetLanguageText>
                   </div>
                   {translation?.translating &&
                     <div>{translate('suggestions.translating')}</div>

@@ -10,7 +10,11 @@ import {
   getTitleWithId,
   isLTR,
 } from '../..';
-import { getFontClassName } from '../../common/fontUtils';
+import {
+  getFontClassName,
+  getTargetLanguageFontSize,
+  getTargetLanguageLineHeightStyle,
+} from '../../common/fontUtils';
 import '../VerseCheck.styles.css';
 const NAMESPACE = 'CheckArea';
 
@@ -46,8 +50,9 @@ const SelectionArea = ({
   const targetLanguageFontClassName = getFontClassName(targetLanguageFont);
   const verseTitleClassName = targetLanguageFontClassName ? `verse-title-title ${targetLanguageFontClassName}` : 'verse-title-title';
   const verseSubtitleClassName = targetLanguageFontClassName ? `verse-title-subtitle ${targetLanguageFontClassName}` : 'verse-title-subtitle';
-  const lineHeightStyle = targetLanguageFontClassName ? { lineHeight: 1.4, padding: targetLanguageFontClassName.includes('Awami') ? '0 0 10px' : 0 } : {};
+  const lineHeightStyle = getTargetLanguageLineHeightStyle(targetLanguageFontClassName);
   const { fontSize } = toolsSettings[NAMESPACE] || {};
+  const targetLanguageFontSize = getTargetLanguageFontSize(toolsSettings, NAMESPACE);
   const textStyle = fontSize ? { fontSize: `${fontSize}%` } : {};
 
   if (!isLTR_) { // for RTL
@@ -110,7 +115,7 @@ const SelectionArea = ({
             bookName={bookName}
             show={isModalVisible}
             translate={translate}
-            fontSize={`${fontSize}%`}
+            fontSize={targetLanguageFontSize}
             targetBible={targetBible}
             chapter={reference.chapter}
             currentVerse={reference.verse}

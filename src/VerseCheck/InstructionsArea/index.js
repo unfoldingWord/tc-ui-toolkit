@@ -37,6 +37,7 @@ const InstructionsArea = ({
   alignedGLText,
   nothingToSelect,
   targetLanguageFont,
+  targetLanguageFontSize,
   dontShowTranslation,
   targetLanguageDirection,
 }) => {
@@ -96,6 +97,7 @@ const InstructionsArea = ({
           selections={selections}
           verseText={verseText}
           targetLanguageFont={targetLanguageFont}
+          targetLanguageFontSize={targetLanguageFontSize}
           languageDirection={targetLanguageDirection}
         />
       </span>
@@ -113,6 +115,7 @@ InstructionsArea.propTypes = {
   invalidated: PropTypes.bool,
   nothingToSelect: PropTypes.bool,
   targetLanguageFont: PropTypes.string,
+  targetLanguageFontSize: PropTypes.string, // percent string, e.g. '120%'
   targetLanguageDirection: PropTypes.string,
 };
 

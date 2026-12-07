@@ -1,5 +1,10 @@
 # Plan: extend language font support
 
+## Status (2026-12-06)
+- Part 1: implemented, with unit and component tests. `npm test` passes. Not yet checked by hand in the harness.
+- Part 2: implemented, with tests. Existing snapshots unchanged. Not yet checked by hand in the harness.
+- Part 3: not started (in checking-tool-wrapper and translationCore, after a beta of this package is published).
+
 # Part 1: Target-language font and size in VerseCheck UI
 
 ## Context

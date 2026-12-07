@@ -2,6 +2,9 @@ import React from 'react';
 import PropTypes from 'prop-types';
 // helpers
 import * as lexiconHelpers from '../ScripturePane/helpers/lexiconHelpers';
+import { getLexiconFontProps } from '../common/fontUtils';
+
+const DEFAULT_LEXICON_FONT_SIZE = '1.0em';
 
 /**
  * lookup translations and convert to morph description
@@ -44,13 +47,15 @@ function getFormatted(html) {
  * @param {string} text
  * @param {boolean} isFormatted - if true then text contains html formatting
  * @param {string} fontSize - font size to use for text
+ * @param {string} [className] - optional class name for the text span (e.g. a gateway-language font)
  * @return {*}
  */
-function generateDataSegment(label, text, isFormatted = false, fontSize = '1.0em') {
+function generateDataSegment(label, text, isFormatted = false, fontSize = DEFAULT_LEXICON_FONT_SIZE, className = '') {
+  const textClassName = className || undefined;
   return (isFormatted ?
-    <span><strong>{label}</strong> <span style={{ fontSize }}>{(text && getFormatted(text)) || ''}</span></span>
+    <span><strong>{label}</strong> <span className={textClassName} style={{ fontSize }}>{(text && getFormatted(text)) || ''}</span></span>
     :
-    <span><strong>{label}</strong> <span style={{ fontSize }}>{text}</span></span>
+    <span><strong>{label}</strong> <span className={textClassName} style={{ fontSize }}>{text}</span></span>
   );
 }
 
@@ -96,10 +101,17 @@ function generateWordEntry(multipart, word, fontSize = '1.2em') {
  * @param {Number} pos - order of part on screen (0 is top)
  * @param {Number} count - total number of parts to show
  * @param {boolean} isHebrew - if true then we adjust font size for Original language
+ * @param {object} [options]
+ * @param {{className: string, fontSize: string}} [options.lexiconFontProps] - gateway-language font class and
+ *   size for the lexicon text, from the lexicon's config. When missing, no class and the default size are used.
  * @return {*}
  */
 function generateWordPart(translate, lemma, morphStr, strongsNum, strongs, lexicon, word, itemNum, pos, count,
-  isHebrew = false) {
+  isHebrew = false, options = {}) {
+  const {
+    className: lexiconClassName = '',
+    fontSize: lexiconFontSize = DEFAULT_LEXICON_FONT_SIZE,
+  } = options.lexiconFontProps || {};
   morphStr = morphStr || translate('morph_missing');
   const multipart = count > 1;
   const key = 'lexicon_details_' + pos;
@@ -112,7 +124,7 @@ function generateWordPart(translate, lemma, morphStr, strongsNum, strongs, lexic
       {generateDataSegment(translate('lemma'), lemma, false, origLangFontSize)}<br/>
       {generateDataSegment(translate('morphology'), morphStr)}<br/>
       {generateDataSegment(translate('strongs'), strongs)}<br/>
-      {generateDataSegment(translate('lexicon'), lexicon, true)}<br/>
+      {generateDataSegment(translate('lexicon'), lexicon, true, lexiconFontSize, lexiconClassName)}<br/>
     </div>;
   } else { // not main word
     return <div key={key} style={{ margin: '0px 0px 0px 10px', maxWidth: '400px' }}>
@@ -157,7 +169,7 @@ function movePrimaryWordToTop(partCount, wordParts) {
  * @param {String} strong - parse the strongs numbers for part
  * @param {Object} lexiconData
  * @param {number} pos - position of part to get strongs and lexicon
- * @return {strongNumber, lexicon}
+ * @return {{strongNumber: number, lexicon: string, strong: string, lexiconId: string}}
  */
 function getStrongsAndLexicon(strong, lexiconData, pos) {
   let lexicon = '';
@@ -177,8 +189,22 @@ function getStrongsAndLexicon(strong, lexiconData, pos) {
     lexicon = lexiconData[lexiconId][strongNumber].long;
   }
   return {
-    strongNumber, lexicon, strong,
+    strongNumber, lexicon, strong, lexiconId,
   };
+}
+
+/**
+ * gets the generateWordPart options for a lexicon. Only lexicons that have a config get font props, so
+ * output without configs is unchanged.
+ * @param {Object} [lexiconConfigs] - lexicon configs keyed by lexicon id, e.g. { ugl: { font, fontSize } }
+ * @param {string} lexiconId - e.g. 'ugl' or 'uhl'
+ * @return {Object} options for generateWordPart
+ */
+function getWordPartOptions(lexiconConfigs, lexiconId) {
+  if (lexiconId && lexiconConfigs && lexiconConfigs[lexiconId]) {
+    return { lexiconFontProps: getLexiconFontProps(lexiconConfigs, lexiconId) };
+  }
+  return {};
 }
 
 /**
@@ -188,9 +214,11 @@ function getStrongsAndLexicon(strong, lexiconData, pos) {
  * @param {Function} translate
  * @param {Function} generateWordPart
  * @param {boolean} isHebrew - if true then we adjust font size for Original language
+ * @param {Object} [lexiconConfigs] - gateway-language lexicon font settings keyed by lexicon id,
+ *   e.g. { ugl: { font: 'NotoSansArabic', fontSize: 120 } }
  * @return {*[]}
  */
-export function generateWordLexiconDetails(wordObject, lexiconData, translate, generateWordPart, isHebrew) {
+export function generateWordLexiconDetails(wordObject, lexiconData, translate, generateWordPart, isHebrew, lexiconConfigs) {
   let wordLexiconDetails;
   const wordParts = lexiconHelpers.getWordParts(wordObject.text);
   const morphStrs = getWordParts(wordObject.morph, translate);
@@ -199,9 +227,11 @@ export function generateWordLexiconDetails(wordObject, lexiconData, translate, g
 
   if (partCount < 2) {
     const {
-      strongNumber, lexicon, strong: strongs,
+      strongNumber, lexicon, strong: strongs, lexiconId,
     } = getStrongsAndLexicon(wordObject.strong, lexiconData, 0);
-    wordLexiconDetails = generateWordPart(translate, wordObject.lemma, morphStrs[0], strongNumber, strongs, lexicon, wordParts[0], 0, 0, partCount, isHebrew);
+
+    wordLexiconDetails = generateWordPart(translate, wordObject.lemma, morphStrs[0], strongNumber, strongs, lexicon, wordParts[0], 0, 0, partCount, isHebrew,
+      getWordPartOptions(lexiconConfigs, lexiconId));
   } else {
     const indices = movePrimaryWordToTop(partCount, wordParts);
 
@@ -209,11 +239,12 @@ export function generateWordLexiconDetails(wordObject, lexiconData, translate, g
       const morphStr = ((morphStrs.length > pos) && morphStrs[pos]) || '';
       const word = ((wordParts.length > pos) && wordParts[pos]) || '';
       const {
-        strongNumber, lexicon, strong: strongs,
+        strongNumber, lexicon, strong: strongs, lexiconId,
       } = getStrongsAndLexicon(wordObject.strong, lexiconData, pos);
       const lemmaStr = (index === 0) ? wordObject.lemma : '';
       return (
-        generateWordPart(translate, lemmaStr, morphStr, strongNumber, strongs, lexicon, word, pos, index, partCount, isHebrew)
+        generateWordPart(translate, lemmaStr, morphStr, strongNumber, strongs, lexicon, word, pos, index, partCount, isHebrew,
+          getWordPartOptions(lexiconConfigs, lexiconId))
       );
     });
   }
@@ -223,9 +254,9 @@ export function generateWordLexiconDetails(wordObject, lexiconData, translate, g
 class WordLexiconDetails extends React.Component {
   render() {
     const {
-      wordObject, translate, lexiconData, isHebrew,
+      wordObject, translate, lexiconData, isHebrew, lexiconConfigs,
     } = this.props;
-    let wordLexiconDetails = generateWordLexiconDetails(wordObject, lexiconData, translate, generateWordPart, isHebrew);
+    let wordLexiconDetails = generateWordLexiconDetails(wordObject, lexiconData, translate, generateWordPart, isHebrew, lexiconConfigs);
     return wordLexiconDetails;
   }
 }
@@ -239,6 +270,8 @@ WordLexiconDetails.propTypes = {
   }).isRequired,
   lexiconData: PropTypes.object.isRequired,
   isHebrew: PropTypes.bool.isRequired,
+  // optional gateway-language lexicon font settings keyed by lexicon id, e.g. { ugl: { font, fontSize } }
+  lexiconConfigs: PropTypes.object,
 };
 
 export default WordLexiconDetails;

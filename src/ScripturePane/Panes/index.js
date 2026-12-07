@@ -21,6 +21,7 @@ function Panes({
   selections,
   showPopover,
   getLexiconData,
+  lexiconConfigs,
   projectManifest,
   complexScriptFonts,
   changePaneFontSize,
@@ -102,7 +103,7 @@ function Panes({
       if (typeof verseData === 'string') { // if the verse content is string.
         verseElements = verseString(verseData, selections, translate, {}, isTargetBible, fontClass);
       } else if (verseData) { // else the verse content is an array of verse objects.
-        verseElements = verseArray(verseData, bibleId, contextId, getLexiconData, showPopover, translate, {}, fontClass, verseWordCounts);
+        verseElements = verseArray(verseData, bibleId, contextId, getLexiconData, showPopover, translate, {}, fontClass, verseWordCounts, lexiconConfigs);
       }
 
       panes.push(
@@ -149,6 +150,8 @@ Panes.propTypes = {
   selections: PropTypes.array.isRequired,
   showPopover: PropTypes.func.isRequired,
   getLexiconData: PropTypes.func.isRequired,
+  // optional gateway-language lexicon font settings keyed by lexicon id, e.g. { ugl: { font, fontSize } }
+  lexiconConfigs: PropTypes.object,
   projectManifest: PropTypes.object.isRequired,
   changePaneFontType: PropTypes.func.isRequired,
   changePaneFontSize: PropTypes.func.isRequired,
