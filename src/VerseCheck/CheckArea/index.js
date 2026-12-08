@@ -215,6 +215,8 @@ const CheckArea = ({
   const translationRequestRef = React.useRef(0);
   const suggestionsChangeTimeoutRef = React.useRef(null);
   const llmSuggestionsChangeTimeoutRef = React.useRef(null);
+  // id of the latest "Use AI Suggestions" click, so an earlier click's models check result is ignored
+  const llmModelsCheckRef = React.useRef(0);
   // last `newSelections` seen for the current context; null right after a context change, so the
   // selections loading for the new check aren't mistaken for the user clearing them
   const prevNewSelectionsRef = React.useRef(null);
@@ -428,8 +430,19 @@ const CheckArea = ({
    * @returns {Promise<boolean>}
    */
   async function isLocalServerUsable() {
+    const { available, modelCount } = await getLocalServerInfo();
+    return available && modelCount > 0;
+  }
+
+  /**
+   * Gets whether the consuming app has a local AI server (it is bundled for this platform) and how many
+   * models it has. Also stores the local model sizes (localModelSizes) for the model selector.
+   * @returns {Promise<{available: boolean, modelCount: number}>} - not available when getLocalServerStatus
+   *   isn't given or fails
+   */
+  async function getLocalServerInfo() {
     if (!getLocalServerStatus) {
-      return false;
+      return { available: false, modelCount: 0 };
     }
 
     try {
@@ -437,11 +450,51 @@ const CheckArea = ({
         available, modelCount, modelSizes,
       } = (await getLocalServerStatus()) || {};
       setLocalModelSizes(modelSizes || {});
-      return !!available && modelCount > 0;
+      return { available: !!available, modelCount: Number(modelCount) || 0 };
     } catch (e) {
-      console.warn('isLocalServerUsable - error calling getLocalServerStatus', e);
-      return false;
+      console.warn('getLocalServerInfo - error calling getLocalServerStatus', e);
+      return { available: false, modelCount: 0 };
     }
+  }
+
+  /**
+   * Checks whether AI models can be used with the current AI settings, for turning on AI suggestions.
+   * Checks the local AI server again, since models may have been downloaded or removed since mount, and
+   * updates localServerAvailable. When no AI server URL is set and the local server now has models, the
+   * local server is used. Otherwise, when an AI server URL is set, asks it for its models.
+   * @returns {Promise<{hasModels: boolean, useLocalServer: boolean, localServerBundled: boolean}>} -
+   *   `hasModels` is true when there is at least one model to use (or the models can't be checked because
+   *   getModelsForChecking isn't given); `useLocalServer` is whether to use the local server;
+   *   `localServerBundled` is whether the consuming app has a local AI server, with or without models
+   */
+  async function checkAiModelsAvailable() {
+    const { available: localServerBundled, modelCount } = await getLocalServerInfo();
+    const localServerUsable = localServerBundled && modelCount > 0;
+    setLocalServerAvailable(localServerUsable);
+
+    if (localServerUsable && (llmUseLocalServer || !llmQueryUrl)) {
+      return {
+        hasModels: true, useLocalServer: true, localServerBundled,
+      };
+    }
+
+    let hasModels = false;
+
+    if (llmQueryUrl) {
+      if (!getModelsForChecking) {
+        hasModels = true; // can't check, so leave it to the AI server
+      } else {
+        try {
+          const { models, error } = (await getModelsForChecking(getModelsOptions(llmQueryUrl, llmApiToken, false))) || {};
+          hasModels = !error && normalizeModels(models).length > 0;
+        } catch (e) {
+          console.warn('checkAiModelsAvailable - error calling getModelsForChecking', e);
+        }
+      }
+    }
+    return {
+      hasModels, useLocalServer: false, localServerBundled,
+    };
   }
 
   // If suggestions are not initialized (i.e. on mount), read the saved checking settings, restore them
@@ -795,23 +848,65 @@ const CheckArea = ({
   }
 
   /**
-   * Updates llmSuggestionsEnabled state from the "Use AI Suggestions" checkbox, then debounces
-   * saving the settings and reinitializing the available models.
+   * Handles the "Use AI Suggestions" checkbox. When it is turned on, first checks that there are AI models
+   * to use (see {@link checkAiModelsAvailable}). If there are none, the checkbox is turned back off and the
+   * user is told what to do: download models (Actions / Check for model updates) when the consuming app
+   * has a local AI server, or else configure an AI server (Configure AI).
    * @param {object} e - checkbox change event
    */
   function handleLlmSuggestionsCheckbox(e) {
     const checked = !!e.target.checked;
+    // a newer click makes the result of a models check still running out of date
+    const checkId = ++llmModelsCheckRef.current;
 
-    if (llmSuggestionsEnabled !== checked) {
-      setLlmSuggestionsEnabled(checked);
-      debounceSettingsChange(llmSuggestionsChangeTimeoutRef, { llmSuggestionsEnabled: checked }, false, () => {
-        initializeModels(suggestionsEnabled, checked, llmQueryUrl, currentModel, llmApiToken, llmUseLocalServer);
-      });
-    } else {
-      debounceSettingsChange(llmSuggestionsChangeTimeoutRef, {}, false, () => {
-        initializeModels(suggestionsEnabled, checked, llmQueryUrl, currentModel, llmApiToken, llmUseLocalServer);
-      });
+    if (!checked || llmSuggestionsEnabled) {
+      applyLlmSuggestionsEnabled(checked, llmUseLocalServer);
+      return;
     }
+
+    setLlmSuggestionsEnabled(true); // show it checked while checking for models
+
+    checkAiModelsAvailable().then(({
+      hasModels, useLocalServer, localServerBundled,
+    }) => {
+      if (checkId !== llmModelsCheckRef.current) {
+        return;
+      }
+
+      if (hasModels) {
+        applyLlmSuggestionsEnabled(true, useLocalServer);
+      } else {
+        setLlmSuggestionsEnabled(false);
+        openAlertDialog(translate(localServerBundled ? 'suggestions.no_local_ai_models' : 'suggestions.no_ai_server'));
+      }
+    }).catch(err => {
+      console.warn('handleLlmSuggestionsCheckbox - error checking for AI models', err);
+
+      if (checkId === llmModelsCheckRef.current) {
+        setLlmSuggestionsEnabled(false);
+      }
+    });
+  }
+
+  /**
+   * Sets llmSuggestionsEnabled (and llmUseLocalServer), then debounces saving the settings and
+   * reinitializing the available models.
+   * @param {boolean} checked - whether AI suggestions are on
+   * @param {boolean} useLocalServer - whether to use the consuming app's local AI server
+   */
+  function applyLlmSuggestionsEnabled(checked, useLocalServer) {
+    const newData = { llmSuggestionsEnabled: checked };
+
+    setLlmSuggestionsEnabled(checked);
+
+    if (useLocalServer !== llmUseLocalServer) {
+      setLlmUseLocalServer(useLocalServer);
+      newData.llmUseLocalServer = useLocalServer;
+    }
+
+    debounceSettingsChange(llmSuggestionsChangeTimeoutRef, newData, false, () => {
+      initializeModels(suggestionsEnabled, checked, llmQueryUrl, currentModel, llmApiToken, useLocalServer);
+    });
   }
 
   /**

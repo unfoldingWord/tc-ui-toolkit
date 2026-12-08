@@ -7,7 +7,7 @@ import CheckArea from '../index';
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 
 /** mounts CheckArea in select mode with the given saved checking settings */
-async function mountWithSettings(savedSettings) {
+async function mountWithSettings(savedSettings, extraProps = {}) {
   const saveSettingsForChecking = jest.fn();
   const props = {
     mode: 'select',
@@ -48,6 +48,7 @@ async function mountWithSettings(savedSettings) {
     saveSettingsForChecking,
     readSettingsForChecking: () => savedSettings,
     getModelsForChecking: jest.fn(() => Promise.resolve({ models: [], error: false })),
+    ...extraProps,
   };
   let wrapper;
 
@@ -56,7 +57,9 @@ async function mountWithSettings(savedSettings) {
     await flush();
   });
   wrapper.update();
-  return { wrapper, saveSettingsForChecking };
+  return {
+    wrapper, saveSettingsForChecking, props,
+  };
 }
 
 /** the checkbox in the configure AI dialog whose label is `labelKey` */
@@ -106,7 +109,9 @@ describe('CheckArea configure AI dialog: use word alignments', () => {
   });
 
   test('shows the saved setting and keeps it when other settings are saved', async () => {
-    const { wrapper, saveSettingsForChecking } = await mountWithSettings({ suggestionsEnabled: true, llmUseAlignmentHistory: true });
+    const { wrapper, saveSettingsForChecking } = await mountWithSettings({
+      suggestionsEnabled: true, llmUseAlignmentHistory: true, llmQueryUrl: 'http://example.test/v1',
+    }, { getModelsForChecking: jest.fn(() => Promise.resolve({ models: ['some-model'], error: false })) });
     await openDialog(wrapper);
     expect(findDialogCheckbox(wrapper, 'suggestions.use_alignment_history').prop('checked')).toBe(true);
 
@@ -191,5 +196,125 @@ describe('CheckArea configure AI dialog: reset to defaults', () => {
     expect(saveSettingsForChecking.mock.calls.length).toBe(callsBefore);
     await openDialog(wrapper);
     expect(findDialogCheckbox(wrapper, 'suggestions.enable_thinking').prop('checked')).toBe(true);
+  });
+});
+
+describe('CheckArea "Use AI Suggestions": checks for AI models', () => {
+  beforeEach(() => {
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    console.log.mockRestore();
+  });
+
+  function findUseAiCheckbox(wrapper) {
+    return wrapper.find('label').filterWhere(label => label.text().includes('suggestions.use_ai')).find('input').first();
+  }
+
+  /** turns on "Use AI Suggestions" and waits past the debounced settings save */
+  async function turnOnAi(wrapper) {
+    await act(async () => {
+      findUseAiCheckbox(wrapper).simulate('change', { target: { checked: true } });
+      await new Promise(resolve => setTimeout(resolve, 700));
+    });
+    wrapper.update();
+  }
+
+  const localServerStatus = (available, modelCount) => jest.fn(() => Promise.resolve({
+    available, modelCount, modelSizes: {},
+  }));
+
+  test('local server without models: tells the user to check for model updates and turns it back off', async () => {
+    const {
+      wrapper, saveSettingsForChecking, props,
+    } = await mountWithSettings({ suggestionsEnabled: true },
+      { getLocalServerStatus: localServerStatus(true, 0) });
+    await turnOnAi(wrapper);
+
+    expect(props.openAlertDialog).toHaveBeenCalledWith('suggestions.no_local_ai_models');
+    expect(findUseAiCheckbox(wrapper).prop('checked')).toBe(false);
+    expect(saveSettingsForChecking).not.toHaveBeenCalled();
+  });
+
+  test('no local server and no AI server URL: tells the user to configure AI', async () => {
+    const { wrapper, props } = await mountWithSettings({ suggestionsEnabled: true },
+      { getLocalServerStatus: localServerStatus(false, 0) });
+    await turnOnAi(wrapper);
+
+    expect(props.openAlertDialog).toHaveBeenCalledWith('suggestions.no_ai_server');
+    expect(findUseAiCheckbox(wrapper).prop('checked')).toBe(false);
+  });
+
+  test('AI server URL with no models (and no local server): tells the user to configure AI', async () => {
+    const getModelsForChecking = jest.fn(() => Promise.resolve({ models: [], error: false }));
+    const { wrapper, props } = await mountWithSettings({ suggestionsEnabled: true, llmQueryUrl: 'http://example.test/v1' },
+      { getModelsForChecking });
+    await turnOnAi(wrapper);
+
+    expect(getModelsForChecking).toHaveBeenCalledWith({ baseUrl: 'http://example.test/v1', apiToken: '' });
+    expect(props.openAlertDialog).toHaveBeenCalledWith('suggestions.no_ai_server');
+    expect(findUseAiCheckbox(wrapper).prop('checked')).toBe(false);
+  });
+
+  test('AI server URL that fails, with a local server without models: tells the user to check for model updates', async () => {
+    const getModelsForChecking = jest.fn(() => Promise.resolve({ models: null, error: 'connection refused' }));
+    const { wrapper, props } = await mountWithSettings({ suggestionsEnabled: true, llmQueryUrl: 'http://example.test/v1' },
+      { getModelsForChecking, getLocalServerStatus: localServerStatus(true, 0) });
+    await turnOnAi(wrapper);
+
+    expect(props.openAlertDialog).toHaveBeenCalledWith('suggestions.no_local_ai_models');
+  });
+
+  test('AI server URL with models: turns it on without a message', async () => {
+    const {
+      wrapper, saveSettingsForChecking, props,
+    } = await mountWithSettings(
+      { suggestionsEnabled: true, llmQueryUrl: 'http://example.test/v1' },
+      { getModelsForChecking: jest.fn(() => Promise.resolve({ models: [{ id: 'some-model', object: 'model' }], error: false })) });
+    await turnOnAi(wrapper);
+
+    expect(props.openAlertDialog).not.toHaveBeenCalled();
+    expect(findUseAiCheckbox(wrapper).prop('checked')).toBe(true);
+    const [saved] = saveSettingsForChecking.mock.calls[saveSettingsForChecking.mock.calls.length - 1];
+    expect(saved.llmSuggestionsEnabled).toBe(true);
+  });
+
+  test('models downloaded to the local server since mount and no AI server URL: turns it on with the local server', async () => {
+    const getLocalServerStatus = jest.fn()
+      .mockResolvedValueOnce({
+        available: true, modelCount: 0, modelSizes: {},
+      }) // on mount
+      .mockResolvedValue({
+        available: true, modelCount: 1, modelSizes: {},
+      });
+    const {
+      wrapper, saveSettingsForChecking, props,
+    } = await mountWithSettings({ suggestionsEnabled: true },
+      { getLocalServerStatus });
+    await turnOnAi(wrapper);
+
+    expect(props.openAlertDialog).not.toHaveBeenCalled();
+    expect(findUseAiCheckbox(wrapper).prop('checked')).toBe(true);
+    const [saved] = saveSettingsForChecking.mock.calls[saveSettingsForChecking.mock.calls.length - 1];
+    expect(saved).toMatchObject({ llmSuggestionsEnabled: true, llmUseLocalServer: true });
+  });
+
+  test('turning it off does not check for models', async () => {
+    const getLocalServerStatus = localServerStatus(true, 1);
+    const { wrapper, props } = await mountWithSettings({
+      suggestionsEnabled: true, llmSuggestionsEnabled: true, llmUseLocalServer: true,
+    }, { getLocalServerStatus });
+    const callsAfterMount = getLocalServerStatus.mock.calls.length;
+
+    await act(async () => {
+      findUseAiCheckbox(wrapper).simulate('change', { target: { checked: false } });
+      await flush();
+    });
+    wrapper.update();
+
+    expect(getLocalServerStatus.mock.calls.length).toBe(callsAfterMount);
+    expect(props.openAlertDialog).not.toHaveBeenCalled();
+    expect(findUseAiCheckbox(wrapper).prop('checked')).toBe(false);
   });
 });
