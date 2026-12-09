@@ -2,6 +2,17 @@ const BREAK_CHAR = '&';
 const DEFAULT_SEPARATOR = ' ';
 
 /**
+ * Unicode-normalizes a word (NFC) so the same word in different encodings compares equal, e.g.
+ * Hebrew with its points in another order: the translationNotes quotes are NFC, but many words
+ * of the ULT alignments are not.
+ * @param {string} word
+ * @return {string}
+ */
+export const normalizeWordForMatch = (word) => (
+  (typeof word === 'string') ? word.normalize('NFC') : word
+);
+
+/**
  * gets the quote as an array of occurrences
  * @param {Array|String} quote
  * @param {int} occurrenceToMatch
@@ -43,7 +54,9 @@ export const getAlignedText = (verseObjects, quote, occurrenceToMatch, isMatch=f
     return text;
   }
 
-  const wordsToMatch = getQuoteAsArray(quote, occurrenceToMatch);
+  const wordsToMatch = getQuoteAsArray(quote, occurrenceToMatch).map(item => (
+    item?.normalizedWord !== undefined ? item : { ...item, normalizedWord: normalizeWordForMatch(item?.word) }
+  ));
   let separator = DEFAULT_SEPARATOR;
   let needsBreak = false;
 
@@ -53,7 +66,9 @@ export const getAlignedText = (verseObjects, quote, occurrenceToMatch, isMatch=f
 
     if ((verseObject.type === 'milestone' || verseObject.type === 'word')) {
       // It is a milestone or a word...we want to handle all of them.
-      if (isMatch || wordsToMatch.find(item => (verseObject.content === item.word) && isOccurrenceMatch(verseObject, item))) {
+      const content = isMatch ? null : normalizeWordForMatch(verseObject.content);
+
+      if (isMatch || wordsToMatch.find(item => (content === item.normalizedWord) && isOccurrenceMatch(verseObject, item))) {
         lastMatch = true;
 
         // We have a match (or previously had a match in the parent) so we want to include all text that we find,
