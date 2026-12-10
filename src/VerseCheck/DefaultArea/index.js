@@ -4,7 +4,11 @@ import { selectionArray, normalizeString } from '../helpers/selectionHelpers';
 import { occurrencesInString } from '../helpers/stringHelpers';
 import MyLanguageModal from '../MyLanguageModal';
 import ThreeDotMenu from '../ThreeDotMenu';
-import { getFontClassName } from '../../common/fontUtils';
+import {
+  getFontClassName,
+  getTargetLanguageFontSize,
+  getTargetLanguageLineHeightStyle,
+} from '../../common/fontUtils';
 import {
   getReferenceStr,
   getTitleStr,
@@ -91,8 +95,9 @@ class DefaultArea extends React.Component {
     const targetLanguageFontClassName = getFontClassName(targetLanguageFont);
     const verseTitleClassName = targetLanguageFontClassName ? `verse-title-title ${targetLanguageFontClassName}` : 'verse-title-title';
     const verseSubtitleClassName = targetLanguageFontClassName ? `verse-title-subtitle ${targetLanguageFontClassName}` : 'verse-title-subtitle';
-    const lineHeightStyle = targetLanguageFontClassName ? { lineHeight: 1.4, padding: targetLanguageFontClassName.includes('Awami') ? '0 0 10px' : 0 } : {};
+    const lineHeightStyle = getTargetLanguageLineHeightStyle(targetLanguageFontClassName);
     const { fontSize } = toolsSettings[NAMESPACE] || {};
+    const targetLanguageFontSize = getTargetLanguageFontSize(toolsSettings, NAMESPACE);
     const textStyle = fontSize ? { fontSize: `${fontSize}%` } : {};
 
     if (!isLTR_) { // for RTL
@@ -158,7 +163,7 @@ class DefaultArea extends React.Component {
             bookName={bookName}
             translate={translate}
             targetBible={targetBible}
-            fontSize={`${fontSize}%`}
+            fontSize={targetLanguageFontSize}
             chapter={reference.chapter}
             currentVerse={reference.verse}
             show={this.state.modalVisibility}

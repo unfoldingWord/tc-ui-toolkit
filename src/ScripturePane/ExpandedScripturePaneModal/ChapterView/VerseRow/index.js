@@ -37,6 +37,7 @@ class VerseRow extends Component {
       selections,
       showPopover,
       getLexiconData,
+      lexiconConfigs,
       targetLanguageFont,
       currentVerseNumber,
       currentPaneSettings,
@@ -107,7 +108,7 @@ class VerseRow extends Component {
           if (typeof verseData === 'string') { // if the verse content is string.
             verseElements = verseString(verseData, selections, translate, null, isTargetBible, fontClass, showUsfm);
           } else if (verseData) { // else the verse content is an array of verse objects.
-            verseElements = verseArray(verseData, bibleId, contextId, getLexiconData, showPopover, translate, {}, fontClass);
+            verseElements = verseArray(verseData, bibleId, contextId, getLexiconData, showPopover, translate, {}, fontClass, null, lexiconConfigs);
           }
 
           if (fontSize) {
@@ -168,6 +169,8 @@ VerseRow.propTypes = {
   contextId: PropTypes.object.isRequired,
   selections: PropTypes.array.isRequired,
   getLexiconData: PropTypes.func.isRequired,
+  // optional gateway-language lexicon font settings keyed by lexicon id, e.g. { ugl: { font, fontSize } }
+  lexiconConfigs: PropTypes.object,
   showPopover: PropTypes.func.isRequired,
   targetLanguageFont: PropTypes.string,
   evenVerse: PropTypes.bool,

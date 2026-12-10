@@ -1365,3 +1365,43 @@ describe('checkAreaHelpers.getAlignedGLText', () => {
   });
 });
 
+
+describe('getAlignedText Unicode normalization', () => {
+  // Ruth 2:4 in the ULT: the alignment has dagesh before qamats ('ָּ'),
+  // while the NFC translationNotes quote has qamats before dagesh.
+  const alignedWord = 'בָּ֚א';
+  const quoteWord = alignedWord.normalize('NFC');
+  const verseObjects = [
+    {
+      tag: 'zaln',
+      type: 'milestone',
+      content: alignedWord,
+      occurrence: 1,
+      occurrences: 1,
+      children: [
+        {
+          text: 'coming', tag: 'w', type: 'word', occurrence: 1, occurrences: 1,
+        },
+      ],
+    },
+  ];
+
+  it('test data has two encodings of the same word', () => {
+    expect(quoteWord).not.toEqual(alignedWord);
+  });
+
+  it('should match a quote string in another Unicode form', () => {
+    expect(checkAreaHelpers.getAlignedText(verseObjects, quoteWord, 1)).toEqual('coming');
+  });
+
+  it('should match a quote array in another Unicode form', () => {
+    const quote = [{ word: quoteWord, occurrence: 1 }];
+    expect(checkAreaHelpers.getAlignedText(verseObjects, quote, 1)).toEqual('coming');
+  });
+
+  it('should not change the quote array', () => {
+    const quote = [{ word: quoteWord, occurrence: 1 }];
+    checkAreaHelpers.getAlignedText(verseObjects, quote, 1);
+    expect(quote).toEqual([{ word: quoteWord, occurrence: 1 }]);
+  });
+});

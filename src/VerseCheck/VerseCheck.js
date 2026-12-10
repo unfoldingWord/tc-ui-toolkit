@@ -60,7 +60,16 @@ class VerseCheck extends Component {
       checkIfCommentChanged,
       validateSelections,
       manifest,
+      getSuggestions, // if defined will call to get suggestions
+      saveSettingsForChecking, // if defined will call save latest settings
+      readSettingsForChecking, // if defined will get latest settings
+      getModelsForChecking, // if defined will fetch available models
+      getLocalServerStatus, // if defined will report whether the local AI server is usable
+      getAiResponse, // if defined will send a generic prompt to the AI and return the response text
+      gatewayLanguageCode,
+      defaultAlgorithmCertainConfidence, // consuming app's default algorithm certain confidence
     } = this.props;
+
     const targetLanguageFont = manifest && manifest.projectFont || '';
     let titleText;
     let saveArea;
@@ -137,6 +146,14 @@ class VerseCheck extends Component {
               targetLanguageDetails={targetLanguageDetails}
               checkIfCommentChanged={checkIfCommentChanged}
               changeSelectionsInLocalState={changeSelectionsInLocalState}
+              getSuggestions={getSuggestions}
+              saveSettingsForChecking={saveSettingsForChecking}
+              readSettingsForChecking={readSettingsForChecking}
+              getModelsForChecking={getModelsForChecking}
+              getLocalServerStatus={getLocalServerStatus}
+              getAiResponse={getAiResponse}
+              gatewayLanguageCode={gatewayLanguageCode}
+              defaultAlgorithmCertainConfidence={defaultAlgorithmCertainConfidence}
             />
             <ActionsArea
               mode={mode}
@@ -222,6 +239,14 @@ VerseCheck.propTypes = {
   handleTagsCheckbox: PropTypes.func.isRequired,
   changeSelectionsInLocalState: PropTypes.func.isRequired,
   manifest: PropTypes.object,
+  getSuggestions: PropTypes.func,
+  saveSettingsForChecking: PropTypes.func,
+  readSettingsForChecking: PropTypes.func,
+  getModelsForChecking: PropTypes.func,
+  getLocalServerStatus: PropTypes.func,
+  getAiResponse: PropTypes.func,
+  gatewayLanguageCode: PropTypes.string,
+  defaultAlgorithmCertainConfidence: PropTypes.number,
 };
 
 VerseCheck.defaultProps = {

@@ -533,3 +533,89 @@ function getLexiconDataReal(lexiconId, entryId) {
     console.error(error);
   }
 }
+
+describe('WordLexiconDetails lexiconConfigs', () => {
+  const lexiconData = {
+    ugl: { 1230: { long: 'greek entry' } },
+    uhl: { 7225: { long: 'hebrew entry' } },
+  };
+
+  /** finds the value span for a data segment by its label */
+  function findSegmentValue(root, label) {
+    const strong = root.findAll(node => node.type === 'strong' && node.children[0] === label)[0];
+    const segment = strong.parent;
+    return segment.children.find(child => child.type === 'span');
+  }
+
+  it('styles only the lexicon text with the config font class and size', () => {
+    const lexiconConfigs = { ugl: { font: 'NotoSansArabic', fontSize: 150 } };
+    const root = renderer.create(
+      <WordDetails
+        lexiconData={lexiconData}
+        lexiconConfigs={lexiconConfigs}
+        wordObject={{
+          lemma: 'lemma', morph: 'Gr,NS,,,,GMPF', strong: 'G1230',
+        }}
+        translate={k => k}
+        isHebrew={false}/>,
+    ).root;
+
+    const lexiconSpan = findSegmentValue(root, 'lexicon');
+    expect(lexiconSpan.props.className).toBe('NotoSansArabic-text');
+    expect(lexiconSpan.props.style).toEqual({ fontSize: '150%' });
+
+    const lemmaSpan = findSegmentValue(root, 'lemma');
+    expect(lemmaSpan.props.className).toBeUndefined();
+    expect(lemmaSpan.props.style).toEqual({ fontSize: '1.2em' });
+
+    const morphSpan = findSegmentValue(root, 'morphology');
+    expect(morphSpan.props.className).toBeUndefined();
+    expect(morphSpan.props.style).toEqual({ fontSize: '1.0em' });
+  });
+
+  it('keeps the default lexicon style when there is no config for the lexicon', () => {
+    const root = renderer.create(
+      <WordDetails
+        lexiconData={lexiconData}
+        lexiconConfigs={{ uhl: { font: 'NotoSansArabic', fontSize: 150 } }}
+        wordObject={{
+          lemma: 'lemma', morph: 'Gr,NS,,,,GMPF', strong: 'G1230',
+        }}
+        translate={k => k}
+        isHebrew={false}/>,
+    ).root;
+    const lexiconSpan = findSegmentValue(root, 'lexicon');
+    expect(lexiconSpan.props.className).toBeUndefined();
+    expect(lexiconSpan.props.style).toEqual({ fontSize: '1.0em' });
+  });
+
+  it('uses each lexicon\'s own config for a mixed Greek/Hebrew multipart word', () => {
+    const lexiconConfigs = {
+      ugl: { font: 'GreekGLFont', fontSize: 110 },
+      uhl: { font: 'HebrewGLFont', fontSize: 140 },
+    };
+    const calls = [];
+
+    const captureWordPart = (...args) => {
+      calls.push({ strong: args[4], options: args[11] });
+      return null;
+    };
+
+    generateWordLexiconDetails({
+      text: 'ab', lemma: 'lemma', morph: 'Gr,NS,,,,GMPF', strong: 'G1230:H7225',
+    }, lexiconData, k => k, captureWordPart, false, lexiconConfigs);
+
+    const byStrong = Object.fromEntries(calls.map(call => [call.strong, call.options]));
+    expect(byStrong.G1230).toEqual({ lexiconFontProps: { className: 'GreekGLFont-text', fontSize: '110%' } });
+    expect(byStrong.H7225).toEqual({ lexiconFontProps: { className: 'HebrewGLFont-text', fontSize: '140%' } });
+  });
+
+  it('passes empty options when lexiconConfigs is not given', () => {
+    const calls = [];
+
+    generateWordLexiconDetails({
+      lemma: 'lemma', morph: 'Gr,NS,,,,GMPF', strong: 'G1230',
+    }, lexiconData, k => k, (...args) => calls.push(args[11]), false);
+    expect(calls).toEqual([{}]);
+  });
+});

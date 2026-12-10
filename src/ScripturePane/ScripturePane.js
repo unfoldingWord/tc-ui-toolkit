@@ -22,6 +22,7 @@ function ScripturePane({
   selections,
   showPopover,
   getLexiconData,
+  lexiconConfigs,
   setToolSettings,
   editTargetVerse,
   handleModalOpen,
@@ -256,6 +257,7 @@ function ScripturePane({
             selections={selections}
             showPopover={showPopover}
             getLexiconData={getLexiconData}
+            lexiconConfigs={lexiconConfigs}
             projectManifest={projectManifest}
             complexScriptFonts={complexScriptFonts}
             changePaneFontSize={changePaneFontSize}
@@ -278,6 +280,7 @@ function ScripturePane({
             selections={selections}
             showPopover={showPopover}
             getLexiconData={getLexiconData}
+            lexiconConfigs={lexiconConfigs}
             show={showExpandedScripturePane}
             editTargetVerse={editTargetVerse}
             primaryLabel={translate('close')}
@@ -328,6 +331,8 @@ ScripturePane.propTypes = {
   contextId: PropTypes.object.isRequired,
   selections: PropTypes.array.isRequired,
   getLexiconData: PropTypes.func.isRequired,
+  // optional gateway-language lexicon font settings keyed by lexicon id, e.g. { ugl: { font, fontSize } }
+  lexiconConfigs: PropTypes.object,
   editTargetVerse: PropTypes.func.isRequired,
   setToolSettings: PropTypes.func.isRequired,
   complexScriptFonts: PropTypes.object.isRequired,
@@ -359,6 +364,7 @@ function areEqual(prevProps, nextProps) {
     deepEqual(prevProps.projectDetailsReducer, nextProps.projectDetailsReducer) &&
     prevProps.expandedScripturePaneTitle === prevProps.expandedScripturePaneTitle &&
     deepEqual(prevProps.selections, nextProps.selections) &&
+    deepEqual(prevProps.lexiconConfigs, nextProps.lexiconConfigs) &&
     (prevProps.editVerseRef === nextProps.editVerseRef) &&
     (prevProps.autoOpenExpandedScripturePane === nextProps.autoOpenExpandedScripturePane);
 }

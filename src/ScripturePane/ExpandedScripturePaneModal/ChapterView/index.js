@@ -47,6 +47,7 @@ class ChapterView extends Component {
       selections,
       showPopover,
       getLexiconData,
+      lexiconConfigs,
       handleEditorSubmit,
       handleEditorCancel,
       currentPaneSettings,
@@ -90,6 +91,7 @@ class ChapterView extends Component {
             selections={selections}
             showPopover={showPopover}
             getLexiconData={getLexiconData}
+            lexiconConfigs={lexiconConfigs}
             currentVerseNumber={verseNumber}
             targetLanguageFont={targetLanguageFont}
             currentPaneSettings={currentPaneSettings}
@@ -157,6 +159,8 @@ ChapterView.propTypes = {
   bibles: PropTypes.object.isRequired,
   selections: PropTypes.array.isRequired,
   getLexiconData: PropTypes.func.isRequired,
+  // optional gateway-language lexicon font settings keyed by lexicon id, e.g. { ugl: { font, fontSize } }
+  lexiconConfigs: PropTypes.object,
   showPopover: PropTypes.func.isRequired,
   editVerse: PropTypes.object,
   handleEditTargetVerse: PropTypes.func.isRequired,

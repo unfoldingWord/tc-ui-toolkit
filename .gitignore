@@ -62,3 +62,8 @@ typings/
 
 # intelliJ environment settings
 .idea
+
+.claude
+.travis.yml
+.mcp.json
+CLAUDE.md

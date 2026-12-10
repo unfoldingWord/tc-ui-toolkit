@@ -34,13 +34,19 @@ const InstructionsAreaTextSelection = ({
   verseText,
   selections,
   targetLanguageFont,
+  targetLanguageFontSize,
   languageDirection,
 }) => {
   const fontClass = getFontClassName(targetLanguageFont);
+  const containerStyle = { color: 'var(--accent-color)', direction: languageDirection };
+
+  if (targetLanguageFontSize) {
+    containerStyle.fontSize = targetLanguageFontSize;
+  }
 
   if (windowSelectionHelpers.shouldRenderBreak(selections, verseText)) {
     return (
-      <div style={{ color: 'var(--accent-color)', direction: languageDirection }}>
+      <div style={containerStyle}>
         <span className={fontClass}>{selections[0].text.trim()}</span>
         <strong className={fontClass} style={{ color: 'var(--accent-color)' }}>
           {` ${BREAK_CHAR} `}
@@ -50,7 +56,7 @@ const InstructionsAreaTextSelection = ({
     );
   } else {
     return (
-      <div style={{ color: 'var(--accent-color)', direction: languageDirection }}>
+      <div style={containerStyle}>
         {getSelectionSpans(selections, targetLanguageFont)}
       </div>
     );
@@ -61,6 +67,7 @@ InstructionsAreaTextSelection.propTypes = {
   selections: PropTypes.array.isRequired,
   verseText: PropTypes.string.isRequired,
   targetLanguageFont: PropTypes.string,
+  targetLanguageFontSize: PropTypes.string, // percent string, e.g. '120%'
   languageDirection: PropTypes.string,
 };
 

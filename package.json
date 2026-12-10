@@ -1,6 +1,6 @@
 {
   "name": "tc-ui-toolkit",
-  "version": "6.2.10",
+  "version": "6.2.11",
   "description": "React components used to develop tools for the desktop app translationCore",
   "main": "lib/index.js",
   "display": "library",
@@ -12,10 +12,11 @@
     "start": "npm run render-ui",
     "render-ui": "webpack && cd tc-ui-toolkit-test && npm start",
     "setup": "npm ci && webpack && npm link && cd tc-ui-toolkit-test && npm ci && npm link tc-ui-toolkit",
-    "prebuild": "rm -rf ./lib",
+    "prebuild": "node -e \"require('fs').rmSync('lib', { recursive: true, force: true })\"",
     "webpack:w": "webpack --watch",
     "webpack:d": "webpack -d",
-    "build": "NODE_ENV=production babel ./src -d ./lib --copy-files --no-copy-ignored",
+    "build": "cross-env NODE_ENV=production babel ./src -d ./lib --copy-files --no-copy-ignored",
+    "bump:beta": "npm version prerelease --preid=beta --no-git-tag-version",
     "prepare": "npm run build",
     "prepublishOnly": "npm test && npm run build",
     "postpublish": "git tag v$npm_package_version && git push origin v$npm_package_version"
@@ -36,7 +37,8 @@
   },
   "homepage": "https://github.com/unfoldingWord/tc-ui-toolkit#readme",
   "engines": {
-    "node": ">=6.11.0"
+    "node": ">=16.14.0 <21",
+    "npm": ">=7.18.1"
   },
   "jest": {
     "setupFiles": [
@@ -100,6 +102,7 @@
     "babel-loader": "^8.0.6",
     "babel-plugin-jest-hoist": "^24.9.0",
     "bible-reference-range": "^1.0.1",
+    "cross-env": "^7.0.3",
     "css-loader": "^3.4.2",
     "enzyme": "^3.11.0",
     "enzyme-adapter-react-16": "^1.15.2",

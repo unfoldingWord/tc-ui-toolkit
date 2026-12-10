@@ -5,3 +5,32 @@ testSetUp
 tc-ui-toolkit-test
 src
 .vscode
+coverage
+dist
+.git
+*.tgz
+
+# dotenv environment variables file
+.env
+
+# intelliJ environment settings
+.idea
+
+.claude
+.travis.yml
+.github
+.mcp.json
+CLAUDE.md
+
+# tests, snapshots and fixtures (`babel --copy-files` copies them from src/ into lib/)
+__test__
+__snapshots__
+*.snap
+*.test.js
+jest.setup.js
+
+# dev-only build and lint config (lib/ is already compiled)
+webpack.config.js
+.babelrc
+.eslintrc.js
+.editorconfig

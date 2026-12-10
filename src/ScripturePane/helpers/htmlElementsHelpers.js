@@ -13,8 +13,9 @@ import { removeMarker } from './usfmHelpers';
  * @param {Function} showPopover
  * @param {Function} translate
  * @param {boolean} isHebrew - if true then we adjust font size
+ * @param {Object} [lexiconConfigs] - gateway-language lexicon font settings keyed by lexicon id
  */
-export const onWordClick = (e, word, getLexiconData, showPopover, translate, isHebrew) => {
+export const onWordClick = (e, word, getLexiconData, showPopover, translate, isHebrew, lexiconConfigs) => {
   if (word && word.strong) {
     let lexiconData = lexiconHelpers.lookupStrongsNumbers(word.strong, getLexiconData);
     const positionCoord = e.target;
@@ -24,7 +25,7 @@ export const onWordClick = (e, word, getLexiconData, showPopover, translate, isH
     );
     const wordDetails = (
       <WordLexiconDetails lexiconData={lexiconData} wordObject={word} translate={translate}
-        isHebrew={!!isHebrew}/>
+        isHebrew={!!isHebrew} lexiconConfigs={lexiconConfigs}/>
     );
     showPopover(PopoverTitle, wordDetails, positionCoord);
   }
