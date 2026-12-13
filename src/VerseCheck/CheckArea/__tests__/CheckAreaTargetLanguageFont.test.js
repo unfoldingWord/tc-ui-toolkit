@@ -9,7 +9,10 @@ const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 
 /** translate mock that interpolates {name} values like translationCore's locale strings */
 function translate(key, values) {
-  const strings = { 'suggestions.suggestion_item': '{number}. {selections} ({confidence}%)' };
+  const strings = {
+    'suggestions.suggestion_item': '{number}. {selections} ({confidence}%)',
+    'suggestions.source_ai': 'AI',
+  };
   const text = strings[key] || key;
   return text.replace(/{(\w+)}/g, (match, name) => (values && name in values ? values[name] : match));
 }
@@ -107,7 +110,7 @@ describe('CheckArea target-language font and size', () => {
   });
 
   test('suggestion falls back to the plain string when the locale has no {selections}', async () => {
-    const plainTranslate = (key, values) => (key === 'suggestions.suggestion_item' ? `#${values.number}` : key);
+    const plainTranslate = (key, values) => (key === 'suggestions.suggestion_item' ? `#${values.number}` : translate(key, values));
     const wrapper = await mountCheckArea({ newSelections: [], translate: plainTranslate });
 
     expect(wrapper.find('TargetLanguageText')).toHaveLength(0);

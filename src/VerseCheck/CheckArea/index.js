@@ -114,15 +114,16 @@ const AI_SETTINGS_DEFAULTS = {
 };
 
 /**
- * Formats a size in bytes as gigabytes, e.g. '4.7G'.
+ * Formats a size in bytes as gigabytes using the localized 'suggestions.model_size' string, e.g. '4.7G'.
  * @param {number} bytes - size in bytes
+ * @param {function} translate - locale string lookup
  * @returns {string} - '' when the size isn't known
  */
-function formatSizeInG(bytes) {
+function formatSizeInG(bytes, translate) {
   if (!Number.isFinite(bytes) || bytes <= 0) {
     return '';
   }
-  return `${(bytes / (1024 ** 3)).toFixed(1)}G`;
+  return translate('suggestions.model_size', { size: (bytes / (1024 ** 3)).toFixed(1) });
 }
 
 const CheckArea = ({
@@ -1285,13 +1286,13 @@ const CheckArea = ({
       // translate with a marker in place of the selections so the selections can be rendered in the
       // target-language font and size while keeping the locale's word order
       const parts = splitOnPlaceholder(translateSuggestionItem(PLACEHOLDER_MARKER));
-      let source = 'AI';
+      let source = translate('suggestions.source_ai');
 
       if (suggestion.isAlgorithmSuggestion) {
         if (suggestion.isAiSuggestion) {
-          source = 'AI+APP';
+          source = translate('suggestions.source_ai_app');
         } else {
-          source = 'APP';
+          source = translate('suggestions.source_app');
         }
       }
 
@@ -1436,7 +1437,7 @@ const CheckArea = ({
     });
 
     return models.map(({ model, bytes }) => {
-      const size = formatSizeInG(bytes);
+      const size = formatSizeInG(bytes, translate);
       return (
         <option key={model} value={model}>
           {size ? `${size} - ${model}` : model}
