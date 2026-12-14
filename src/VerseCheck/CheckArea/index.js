@@ -84,6 +84,11 @@ function normalizeAlgorithmCertainConfidence(value) {
  * @param {function} [props.saveSettingsForChecking] - if defined, saves suggestion and AI configuration
  * @param {function} [props.readSettingsForChecking] - if defined, reads saved suggestion and AI configuration
  * @param {function} [props.getModelsForChecking] - if defined, fetches available AI models for suggestions
+ * @param {function} [props.getLocalServerStatus] - if defined, resolves to `{available, modelCount, modelSizes}`
+ *   for the consuming app's local AI server
+ * @param {function} [props.openDownloadModelsDialog] - if defined, opens the consuming app's dialog for
+ *   downloading local AI models. It may return a promise that resolves when that dialog closes, after which
+ *   the models are checked again and AI suggestions are turned on if there are models now.
  * @param {function} [props.getAiResponse] - if defined, sends a generic prompt to the AI and resolves to
  *   `{response, error, model, elapsedStr}`; enables the Translate Selection button
  * @param {string} [props.gatewayLanguageCode] - gateway language code that selections are translated into
@@ -160,6 +165,7 @@ const CheckArea = ({
   readSettingsForChecking, // if defined will get latest settings
   getModelsForChecking, // if defined will fetch available models
   getLocalServerStatus, // if defined will report whether the local AI server is usable
+  openDownloadModelsDialog, // if defined will open the consuming app's download AI models dialog
   getAiResponse, // if defined will send a generic prompt to the AI and return the response text
   gatewayLanguageCode,
   defaultAlgorithmCertainConfidence, // consuming app's default, shown when no confidence is set
@@ -197,6 +203,8 @@ const CheckArea = ({
   const [currentModel, setCurrentModel] = React.useState(null);
   const [suggestionsExpanded, setSuggestionsExpanded] = React.useState(true);
   const [aiDialogOpen, setAiDialogOpen] = React.useState(false);
+  // true while asking whether to download AI models (the local AI server has none)
+  const [downloadModelsPromptOpen, setDownloadModelsPromptOpen] = React.useState(false);
   const [draftLlmQueryUrl, setDraftLlmQueryUrl] = React.useState('');
   const [draftLlmUseLocalServer, setDraftLlmUseLocalServer] = React.useState(false);
   const [draftLlmApiToken, setDraftLlmApiToken] = React.useState('');
@@ -231,6 +239,12 @@ const CheckArea = ({
   latestRef.current = {
     contextId, mode, newSelections,
   };
+
+  // AI suggestions can only be used when there is an AI to ask: the local AI server (selected, with models)
+  // or an AI server URL. Otherwise "Use AI Suggestions" is shown (and treated) as off, while the saved
+  // setting is kept so it comes back on once AI is set up.
+  const aiConfigured = (llmUseLocalServer && localServerAvailable) || !!llmQueryUrl;
+  const llmSuggestionsActive = llmSuggestionsEnabled && aiConfigured;
 
   // On unmount, clear any pending debounced settings saves so they don't fire after the component is gone
   React.useEffect(() => () => {
@@ -744,7 +758,7 @@ const CheckArea = ({
             currentModel,
             force,
             llmApiToken,
-            llmSuggestionsEnabled,
+            llmSuggestionsEnabled: llmSuggestionsActive,
             llmQueryUrl,
             llmUseLocalServer,
             llmTemperature,
@@ -850,9 +864,11 @@ const CheckArea = ({
 
   /**
    * Handles the "Use AI Suggestions" checkbox. When it is turned on, first checks that there are AI models
-   * to use (see {@link checkAiModelsAvailable}). If there are none, the checkbox is turned back off and the
-   * user is told what to do: download models (Actions / Check for model updates) when the consuming app
-   * has a local AI server, or else configure an AI server (Configure AI).
+   * to use (see {@link checkAiModelsAvailable}). If there are none, the checkbox is turned back off and:
+   * when the consuming app has a local AI server and can open its download models dialog
+   * (openDownloadModelsDialog), the user is asked whether to download an AI model; otherwise the user is
+   * told what to do: download models (Actions / Check for model updates) when the consuming app has a
+   * local AI server, or else configure an AI server (Configure AI).
    * @param {object} e - checkbox change event
    */
   function handleLlmSuggestionsCheckbox(e) {
@@ -860,7 +876,7 @@ const CheckArea = ({
     // a newer click makes the result of a models check still running out of date
     const checkId = ++llmModelsCheckRef.current;
 
-    if (!checked || llmSuggestionsEnabled) {
+    if (!checked || llmSuggestionsActive) {
       applyLlmSuggestionsEnabled(checked, llmUseLocalServer);
       return;
     }
@@ -878,7 +894,12 @@ const CheckArea = ({
         applyLlmSuggestionsEnabled(true, useLocalServer);
       } else {
         setLlmSuggestionsEnabled(false);
-        openAlertDialog(translate(localServerBundled ? 'suggestions.no_local_ai_models' : 'suggestions.no_ai_server'));
+
+        if (localServerBundled && openDownloadModelsDialog) {
+          setDownloadModelsPromptOpen(true);
+        } else {
+          openAlertDialog(translate(localServerBundled ? 'suggestions.no_local_ai_models' : 'suggestions.no_ai_server'));
+        }
       }
     }).catch(err => {
       console.warn('handleLlmSuggestionsCheckbox - error checking for AI models', err);
@@ -887,6 +908,35 @@ const CheckArea = ({
         setLlmSuggestionsEnabled(false);
       }
     });
+  }
+
+  /**
+   * Closes the "download an AI model?" prompt. When the user chose to download, opens the consuming app's
+   * download models dialog, and once it closes (if it returns a promise) checks for models again and turns
+   * on AI suggestions if there are models now. Nothing is shown when there still are none.
+   * @param {boolean} download - true when the user chose to download a model
+   */
+  function handleDownloadModelsPrompt(download) {
+    setDownloadModelsPromptOpen(false);
+
+    if (!download) {
+      return;
+    }
+
+    // a click on "Use AI Suggestions" while downloading makes this check out of date
+    const checkId = ++llmModelsCheckRef.current;
+
+    Promise.resolve()
+      .then(() => openDownloadModelsDialog())
+      .then(() => checkAiModelsAvailable())
+      .then(({ hasModels, useLocalServer }) => {
+        if (hasModels && checkId === llmModelsCheckRef.current) {
+          applyLlmSuggestionsEnabled(true, useLocalServer);
+        }
+      })
+      .catch(err => {
+        console.warn('handleDownloadModelsPrompt - error opening the download models dialog', err);
+      });
   }
 
   /**
@@ -1226,10 +1276,12 @@ const CheckArea = ({
    */
   function saveAiDialog() {
     const normalizedModel = draftCurrentModel || 'local-model';
+    // the local server checkbox shows unchecked when the local server can't be used, so save it that way
+    const useLocalServer = localServerAvailable && draftLlmUseLocalServer;
     const normalizedCertainConfidence = normalizeAlgorithmCertainConfidence(draftAlgorithmCertainConfidence);
 
     setLlmQueryUrl(draftLlmQueryUrl);
-    setLlmUseLocalServer(draftLlmUseLocalServer);
+    setLlmUseLocalServer(useLocalServer);
     setLlmApiToken(draftLlmApiToken);
     setLlmMaximizeRequests(draftLlmMaximizeRequests);
     setLlmEnableThinking(draftLlmEnableThinking);
@@ -1242,7 +1294,7 @@ const CheckArea = ({
 
     saveSettingsForChecking_({
       llmQueryUrl: draftLlmQueryUrl,
-      llmUseLocalServer: draftLlmUseLocalServer,
+      llmUseLocalServer: useLocalServer,
       llmApiToken: draftLlmApiToken,
       llmMaximizeRequests: draftLlmMaximizeRequests,
       llmEnableThinking: draftLlmEnableThinking,
@@ -1259,7 +1311,7 @@ const CheckArea = ({
       draftLlmQueryUrl,
       normalizedModel,
       draftLlmApiToken,
-      draftLlmUseLocalServer,
+      useLocalServer,
     );
 
     setAiDialogOpen(false);
@@ -1523,7 +1575,7 @@ const CheckArea = ({
                 <label title={translate('suggestions.use_ai_tooltip')}>
                   <input
                     type='checkbox'
-                    checked={llmSuggestionsEnabled}
+                    checked={llmSuggestionsActive}
                     onChange={handleLlmSuggestionsCheckbox}
                   />
                   {' ' + translate('suggestions.use_ai')}
@@ -1782,6 +1834,32 @@ const CheckArea = ({
             }
 
             <Dialog
+              open={downloadModelsPromptOpen}
+              onClose={() => handleDownloadModelsPrompt(false)}
+            >
+              <DialogTitle>{translate('suggestions.use_ai')}</DialogTitle>
+              <DialogContent>
+                {translate('suggestions.download_ai_model_prompt')}
+              </DialogContent>
+              <DialogActions>
+                <button
+                  type='button'
+                  className='btn-second'
+                  onClick={() => handleDownloadModelsPrompt(false)}
+                >
+                  {translate('suggestions.cancel')}
+                </button>
+                <button
+                  type='button'
+                  className='btn-prime'
+                  onClick={() => handleDownloadModelsPrompt(true)}
+                >
+                  {translate('suggestions.download_ai_model')}
+                </button>
+              </DialogActions>
+            </Dialog>
+
+            <Dialog
               open={!!translation}
               onClose={closeTranslation}
               fullWidth
@@ -1877,6 +1955,7 @@ CheckArea.propTypes = {
   readSettingsForChecking: PropTypes.func,
   getModelsForChecking: PropTypes.func,
   getLocalServerStatus: PropTypes.func,
+  openDownloadModelsDialog: PropTypes.func,
   getAiResponse: PropTypes.func,
   gatewayLanguageCode: PropTypes.string,
   defaultAlgorithmCertainConfidence: PropTypes.number,

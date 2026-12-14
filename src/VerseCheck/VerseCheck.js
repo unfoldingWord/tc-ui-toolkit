@@ -65,6 +65,7 @@ class VerseCheck extends Component {
       readSettingsForChecking, // if defined will get latest settings
       getModelsForChecking, // if defined will fetch available models
       getLocalServerStatus, // if defined will report whether the local AI server is usable
+      openDownloadModelsDialog, // if defined will open the consuming app's download AI models dialog
       getAiResponse, // if defined will send a generic prompt to the AI and return the response text
       gatewayLanguageCode,
       defaultAlgorithmCertainConfidence, // consuming app's default algorithm certain confidence
@@ -151,6 +152,7 @@ class VerseCheck extends Component {
               readSettingsForChecking={readSettingsForChecking}
               getModelsForChecking={getModelsForChecking}
               getLocalServerStatus={getLocalServerStatus}
+              openDownloadModelsDialog={openDownloadModelsDialog}
               getAiResponse={getAiResponse}
               gatewayLanguageCode={gatewayLanguageCode}
               defaultAlgorithmCertainConfidence={defaultAlgorithmCertainConfidence}
@@ -244,6 +246,7 @@ VerseCheck.propTypes = {
   readSettingsForChecking: PropTypes.func,
   getModelsForChecking: PropTypes.func,
   getLocalServerStatus: PropTypes.func,
+  openDownloadModelsDialog: PropTypes.func,
   getAiResponse: PropTypes.func,
   gatewayLanguageCode: PropTypes.string,
   defaultAlgorithmCertainConfidence: PropTypes.number,

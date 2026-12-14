@@ -300,6 +300,131 @@ describe('CheckArea "Use AI Suggestions": checks for AI models', () => {
     expect(saved).toMatchObject({ llmSuggestionsEnabled: true, llmUseLocalServer: true });
   });
 
+  test('saved on, but no local server and no AI server URL: shows unchecked and asks for suggestions without AI', async () => {
+    const { wrapper, props } = await mountWithSettings({ suggestionsEnabled: true, llmSuggestionsEnabled: true },
+      { getLocalServerStatus: localServerStatus(false, 0) });
+
+    expect(findUseAiCheckbox(wrapper).prop('checked')).toBe(false);
+    props.getSuggestions.mock.calls.forEach(([options]) => {
+      expect(options.llmSuggestionsEnabled).toBe(false);
+    });
+  });
+
+  test('saved on, with the local server selected but without models: shows unchecked', async () => {
+    const { wrapper } = await mountWithSettings({
+      suggestionsEnabled: true, llmSuggestionsEnabled: true, llmUseLocalServer: true,
+    }, { getLocalServerStatus: localServerStatus(true, 0) });
+
+    expect(findUseAiCheckbox(wrapper).prop('checked')).toBe(false);
+  });
+
+  test('saved on, with the local server that has models: shows checked', async () => {
+    const { wrapper } = await mountWithSettings({
+      suggestionsEnabled: true, llmSuggestionsEnabled: true, llmUseLocalServer: true,
+    }, { getLocalServerStatus: localServerStatus(true, 1) });
+
+    expect(findUseAiCheckbox(wrapper).prop('checked')).toBe(true);
+  });
+
+  test('saved on, with an AI server URL: shows checked', async () => {
+    const { wrapper } = await mountWithSettings({
+      suggestionsEnabled: true, llmSuggestionsEnabled: true, llmQueryUrl: 'http://example.test/v1',
+    });
+
+    expect(findUseAiCheckbox(wrapper).prop('checked')).toBe(true);
+  });
+
+  test('saved on but not set up: turning it on checks for models', async () => {
+    const { wrapper, props } = await mountWithSettings({ suggestionsEnabled: true, llmSuggestionsEnabled: true },
+      { getLocalServerStatus: localServerStatus(false, 0) });
+    await turnOnAi(wrapper);
+
+    expect(props.openAlertDialog).toHaveBeenCalledWith('suggestions.no_ai_server');
+    expect(findUseAiCheckbox(wrapper).prop('checked')).toBe(false);
+  });
+
+  /** clicks the button in the "download an AI model?" prompt whose text is `labelKey` */
+  async function clickPromptButton(wrapper, labelKey) {
+    await act(async () => {
+      wrapper.find('button').filterWhere(button => button.text() === labelKey).simulate('click');
+      await new Promise(resolve => setTimeout(resolve, 700));
+    });
+    wrapper.update();
+  }
+
+  const isPromptOpen = wrapper =>
+    wrapper.find('button').filterWhere(button => button.text() === 'suggestions.download_ai_model').length > 0;
+
+  test('local server without models and the app can download them: asks whether to download a model', async () => {
+    const openDownloadModelsDialog = jest.fn();
+    const { wrapper, props } = await mountWithSettings({ suggestionsEnabled: true },
+      { getLocalServerStatus: localServerStatus(true, 0), openDownloadModelsDialog });
+    await turnOnAi(wrapper);
+
+    expect(isPromptOpen(wrapper)).toBe(true);
+    expect(props.openAlertDialog).not.toHaveBeenCalled();
+    expect(findUseAiCheckbox(wrapper).prop('checked')).toBe(false);
+    expect(openDownloadModelsDialog).not.toHaveBeenCalled();
+  });
+
+  test('download prompt cancelled: does not open the download models dialog', async () => {
+    const openDownloadModelsDialog = jest.fn();
+    const { wrapper } = await mountWithSettings({ suggestionsEnabled: true },
+      { getLocalServerStatus: localServerStatus(true, 0), openDownloadModelsDialog });
+    await turnOnAi(wrapper);
+    await clickPromptButton(wrapper, 'suggestions.cancel');
+
+    expect(isPromptOpen(wrapper)).toBe(false);
+    expect(openDownloadModelsDialog).not.toHaveBeenCalled();
+    expect(findUseAiCheckbox(wrapper).prop('checked')).toBe(false);
+  });
+
+  test('download prompt accepted and a model downloaded: opens the dialog, then turns AI suggestions on', async () => {
+    const getLocalServerStatus = jest.fn()
+      .mockResolvedValueOnce({
+        available: true, modelCount: 0, modelSizes: {},
+      }) // on mount
+      .mockResolvedValueOnce({
+        available: true, modelCount: 0, modelSizes: {},
+      }) // on turning AI on
+      .mockResolvedValue({
+        available: true, modelCount: 1, modelSizes: {},
+      }); // after downloading
+    const openDownloadModelsDialog = jest.fn(() => Promise.resolve());
+    const { wrapper, saveSettingsForChecking } = await mountWithSettings({ suggestionsEnabled: true },
+      { getLocalServerStatus, openDownloadModelsDialog });
+    await turnOnAi(wrapper);
+    await clickPromptButton(wrapper, 'suggestions.download_ai_model');
+
+    expect(openDownloadModelsDialog).toHaveBeenCalledTimes(1);
+    expect(isPromptOpen(wrapper)).toBe(false);
+    expect(findUseAiCheckbox(wrapper).prop('checked')).toBe(true);
+    const [saved] = saveSettingsForChecking.mock.calls[saveSettingsForChecking.mock.calls.length - 1];
+    expect(saved).toMatchObject({ llmSuggestionsEnabled: true, llmUseLocalServer: true });
+  });
+
+  test('download prompt accepted but no model downloaded: leaves AI suggestions off without a message', async () => {
+    const openDownloadModelsDialog = jest.fn(() => Promise.resolve());
+    const { wrapper, props } = await mountWithSettings({ suggestionsEnabled: true },
+      { getLocalServerStatus: localServerStatus(true, 0), openDownloadModelsDialog });
+    await turnOnAi(wrapper);
+    await clickPromptButton(wrapper, 'suggestions.download_ai_model');
+
+    expect(openDownloadModelsDialog).toHaveBeenCalledTimes(1);
+    expect(props.openAlertDialog).not.toHaveBeenCalled();
+    expect(findUseAiCheckbox(wrapper).prop('checked')).toBe(false);
+  });
+
+  test('no local server, with openDownloadModelsDialog: still tells the user to configure AI', async () => {
+    const openDownloadModelsDialog = jest.fn();
+    const { wrapper, props } = await mountWithSettings({ suggestionsEnabled: true },
+      { getLocalServerStatus: localServerStatus(false, 0), openDownloadModelsDialog });
+    await turnOnAi(wrapper);
+
+    expect(props.openAlertDialog).toHaveBeenCalledWith('suggestions.no_ai_server');
+    expect(isPromptOpen(wrapper)).toBe(false);
+  });
+
   test('turning it off does not check for models', async () => {
     const getLocalServerStatus = localServerStatus(true, 1);
     const { wrapper, props } = await mountWithSettings({
