@@ -403,6 +403,102 @@ describe('CheckArea "Use AI Suggestions": checks for AI models', () => {
     expect(saved).toMatchObject({ llmSuggestionsEnabled: true, llmUseLocalServer: true });
   });
 
+  const isAiDialogOpen = wrapper => wrapper.find('button')
+    .filterWhere(button => button.text() === 'suggestions.reset_ai_defaults').length > 0;
+
+  const findModelInput = wrapper => wrapper.find('input[placeholder="suggestions.ai_model_placeholder"]');
+
+  /** mocks of an app that gets `newModels` when its download dialog is opened */
+  function downloadMocks(newModels, oldModels = []) {
+    let local = oldModels;
+
+    return {
+      getLocalServerStatus: jest.fn(() => Promise.resolve({
+        available: true, modelCount: local.length, modelSizes: {},
+      })),
+      getModelsForChecking: jest.fn(({ localServer }) => Promise.resolve(localServer ?
+        { models: local.map(id => ({ id })), error: false } :
+        { models: null, error: 'connection refused' })),
+      openDownloadModelsDialog: jest.fn(() => {
+        local = [...oldModels, ...newModels];
+        return Promise.resolve();
+      }),
+    };
+  }
+
+  test('turning it on with models opens the configure AI dialog with a valid model', async () => {
+    const { wrapper } = await mountWithSettings({ suggestionsEnabled: true, currentModel: 'gone-model' },
+      downloadMocks([], ['local-a']));
+    expect(isAiDialogOpen(wrapper)).toBe(false);
+    await turnOnAi(wrapper);
+
+    expect(isAiDialogOpen(wrapper)).toBe(true);
+    expect(findDialogCheckbox(wrapper, 'suggestions.use_local_server').prop('checked')).toBe(true);
+    expect(findModelInput(wrapper).prop('value')).toBe('local-a');
+  });
+
+  test('no AI server: opens the configure AI dialog to set one up', async () => {
+    const { wrapper } = await mountWithSettings({ suggestionsEnabled: true });
+    await turnOnAi(wrapper);
+
+    expect(isAiDialogOpen(wrapper)).toBe(true);
+  });
+
+  test('restoring saved settings with AI on does not open the configure AI dialog', async () => {
+    const { wrapper } = await mountWithSettings({
+      suggestionsEnabled: true, llmSuggestionsEnabled: true, llmUseLocalServer: true,
+    }, downloadMocks([], ['local-a']));
+
+    expect(isAiDialogOpen(wrapper)).toBe(false);
+  });
+
+  test.each([
+    ['no AI server URL', {}, []],
+    ['a failing AI server URL and another local model', { llmQueryUrl: 'http://example.test/v1', llmUseLocalServer: false }, ['a-old']],
+  ])('model downloaded, with %s: uses the local server and that model, and opens the dialog', async (_, settings, oldModels) => {
+    const { wrapper, saveSettingsForChecking } = await mountWithSettings(
+      {
+        suggestionsEnabled: true, currentModel: 'remote-model', ...settings,
+      }, downloadMocks(['new-model'], oldModels));
+    await turnOnAi(wrapper);
+    await clickPromptButton(wrapper, 'suggestions.download_ai_model');
+
+    expect(isAiDialogOpen(wrapper)).toBe(true);
+    expect(findDialogCheckbox(wrapper, 'suggestions.use_local_server').prop('checked')).toBe(true);
+    expect(findModelInput(wrapper).prop('value')).toBe('new-model');
+    const [saved] = saveSettingsForChecking.mock.calls[saveSettingsForChecking.mock.calls.length - 1];
+
+    expect(saved).toMatchObject({
+      llmSuggestionsEnabled: true, llmUseLocalServer: true, currentModel: 'new-model',
+    });
+  });
+
+  test('saving the dialog right after turning AI on is not overwritten by the delayed save', async () => {
+    const { wrapper, saveSettingsForChecking } = await mountWithSettings({ suggestionsEnabled: true },
+      downloadMocks([], ['local-a']));
+
+    await act(async () => {
+      findUseAiCheckbox(wrapper).simulate('change', { target: { checked: true } });
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
+    wrapper.update();
+    await act(async () => {
+      findDialogCheckbox(wrapper, 'suggestions.enable_thinking').simulate('change', { target: { checked: true } });
+      await flush();
+    });
+    wrapper.update();
+    await act(async () => {
+      wrapper.find('button').filterWhere(button => button.text() === 'suggestions.save').simulate('click');
+      await new Promise(resolve => setTimeout(resolve, 700));
+    });
+
+    expect(saveSettingsForChecking).toHaveBeenCalledTimes(1);
+    expect(saveSettingsForChecking.mock.calls[0][1]).toBe(false); // restarts the checks, as turning AI on does
+    expect(saveSettingsForChecking.mock.calls[0][0]).toMatchObject({
+      llmSuggestionsEnabled: true, llmUseLocalServer: true, llmEnableThinking: true, currentModel: 'local-a',
+    });
+  });
+
   test('download prompt accepted but no model downloaded: leaves AI suggestions off without a message', async () => {
     const openDownloadModelsDialog = jest.fn(() => Promise.resolve());
     const { wrapper, props } = await mountWithSettings({ suggestionsEnabled: true },
