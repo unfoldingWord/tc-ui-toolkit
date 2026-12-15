@@ -1911,7 +1911,7 @@ const CheckArea = ({
                 type='button'
                 title={translate('suggestions.refresh_tooltip')}
                 onClick={() => fetchSelectionSuggestions(true)}
-                style={{cursor: 'pointer', margin: '10px'}}
+                style={{ cursor: 'pointer', margin: '10px' }}
               >
                 {translate('suggestions.refresh')}
               </button>
