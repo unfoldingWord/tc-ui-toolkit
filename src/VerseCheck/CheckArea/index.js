@@ -115,6 +115,30 @@ const EXPERT_SETTINGS_STYLE = {
   border: '1px solid #ccc',
   borderRadius: '4px',
 };
+
+const SUGGESTIONS_BOX_STYLE = {
+  flex: 1,
+  overflowY: 'auto',
+  display: 'flex',
+  flexDirection: 'column',
+  justifyContent: 'center',
+  alignItems: 'center',
+  minWidth: 0,
+  margin: '10px 0',
+  padding: '10px 16px',
+  border: '1px solid #ccc',
+  borderRadius: '4px',
+  boxSizing: 'border-box',
+  overflowWrap: 'anywhere',
+  wordBreak: 'break-word',
+  whiteSpace: 'normal',
+};
+
+const TITLE_STYLE = {
+  fontWeight: 'bolder',
+  fontSize: 'large',
+};
+
 // override bootstrap's full width, underlined legend so the title sits on the border
 const BOX_LEGEND_STYLE = {
   width: 'auto',
@@ -1680,7 +1704,10 @@ const CheckArea = ({
                   onClose={cancelAiDialog}
                   fullWidth
                 >
-                  <DialogTitle>{translate('suggestions.configure_ai')}</DialogTitle>
+                  <DialogTitle>
+                    {/* DialogTitle's own heading styles override a style set on DialogTitle itself */}
+                    <span style={TITLE_STYLE}>{translate('suggestions.configure_ai')}</span>
+                  </DialogTitle>
                   <DialogContent>
                     <div style={{
                       display: 'flex',
@@ -1870,23 +1897,7 @@ const CheckArea = ({
             }
 
             {bestSuggestions &&
-              <fieldset style={{
-                flex: 1,
-                overflowY: 'auto',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'center',
-                alignItems: 'center',
-                minWidth: 0,
-                margin: '30px 0',
-                padding: '10px 16px',
-                border: '1px solid #ccc',
-                borderRadius: '4px',
-                boxSizing: 'border-box',
-                overflowWrap: 'anywhere',
-                wordBreak: 'break-word',
-                whiteSpace: 'normal',
-              }}>
+              <fieldset style={SUGGESTIONS_BOX_STYLE}>
                 <legend style={BOX_LEGEND_STYLE}>
                   {getHeadingText()}
                 </legend>
