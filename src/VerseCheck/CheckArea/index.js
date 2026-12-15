@@ -103,6 +103,26 @@ const DISABLED_INPUT_STYLE = {
   backgroundColor: '#e0e0e0',
   cursor: 'not-allowed',
 };
+// titled box around the expert settings in the configure AI dialog
+const EXPERT_SETTINGS_STYLE = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '10px',
+  minWidth: 0,
+  margin: 0,
+  padding: '10px',
+  border: '1px solid #ccc',
+  borderRadius: '4px',
+};
+// override bootstrap's full width, underlined legend so the title sits on the border
+const EXPERT_SETTINGS_LEGEND_STYLE = {
+  width: 'auto',
+  margin: 0,
+  padding: '0 5px',
+  border: 'none',
+  fontSize: 'inherit',
+  fontWeight: 'bold',
+};
 
 // AI settings used when they have never been saved, and by the reset-to-defaults button in the
 // configure AI dialog (which keeps the URL and API token). Use local server is not here: its default
@@ -1616,6 +1636,59 @@ const CheckArea = ({
                         {' ' + translate('suggestions.use_local_server')}
                       </label>
 
+
+                      <div
+                        style={{ marginLeft: '50px' }}
+                      >
+                        <label title={translate('suggestions.ai_model_tooltip')}>
+                          {' ' + translate('suggestions.ai_model') + ' '}
+                          <input
+                            type='text'
+                            value={draftCurrentModel || ''}
+                            onChange={handleCurrentModelChange}
+                            placeholder={translate('suggestions.ai_model_placeholder')}
+                          />
+                          {draftAvailableModels && draftAvailableModels.length > 0 &&
+                            <select
+                              value={draftAvailableModels.includes(draftCurrentModel) ? draftCurrentModel : ''}
+                              onChange={handleCurrentModelChange}
+                              title={translate('suggestions.available_models_tooltip')}
+                            >
+                              <option value=''>{translate('suggestions.available_models')}</option>
+                              {getAvailableModelOptions()}
+                            </select>
+                          }
+                        </label>
+
+                        <button
+                          type='button'
+                          title={translate('suggestions.get_models_tooltip')}
+                          onClick={() => fetchAvailableModels(draftLlmQueryUrl, draftLlmApiToken, draftLlmUseLocalServer)}
+                          disabled={fetchingModels || !(draftLlmQueryUrl || draftLlmUseLocalServer) || !getModelsForChecking}
+                          style={{ cursor: fetchingModels ? 'default' : 'pointer' }}
+                        >
+                          {fetchingModels ? translate('suggestions.getting_models') : translate('suggestions.get_models')}
+                        </button>
+                      </div>
+
+                      <div>
+                        <button
+                          type='button'
+                          title={translate('suggestions.reset_ai_defaults_tooltip')}
+                          onClick={resetAiDialogToDefaults}
+                          disabled={fetchingModels}
+                          style={{ cursor: fetchingModels ? 'default' : 'pointer' }}
+                        >
+                          {translate('suggestions.reset_ai_defaults')}
+                        </button>
+                      </div>
+                    </div>
+
+                    <fieldset style={EXPERT_SETTINGS_STYLE}>
+                      <legend style={EXPERT_SETTINGS_LEGEND_STYLE}>
+                        {translate('suggestions.expert_settings')}
+                      </legend>
+
                       <label title={translate('suggestions.maximize_requests_tooltip')}>
                         <input
                           type='checkbox'
@@ -1657,7 +1730,6 @@ const CheckArea = ({
                           placeholder={translate('suggestions.ai_server_url_placeholder')}
                         />
                       </label>
-
                       <label title={translate('suggestions.api_token_tooltip')}>
                         {' ' + translate('suggestions.api_token') + ' '}
                         <input
@@ -1706,53 +1778,8 @@ const CheckArea = ({
                           placeholder={translate('suggestions.algorithm_certain_confidence_placeholder')}
                         />
                       </label>
+                    </fieldset>
 
-                      <div
-                        style={{ marginLeft: '50px' }}
-                      >
-                        <label title={translate('suggestions.ai_model_tooltip')}>
-                          {' ' + translate('suggestions.ai_model') + ' '}
-                          <input
-                            type='text'
-                            value={draftCurrentModel || ''}
-                            onChange={handleCurrentModelChange}
-                            placeholder={translate('suggestions.ai_model_placeholder')}
-                          />
-                          {draftAvailableModels && draftAvailableModels.length > 0 &&
-                            <select
-                              value={draftAvailableModels.includes(draftCurrentModel) ? draftCurrentModel : ''}
-                              onChange={handleCurrentModelChange}
-                              title={translate('suggestions.available_models_tooltip')}
-                            >
-                              <option value=''>{translate('suggestions.available_models')}</option>
-                              {getAvailableModelOptions()}
-                            </select>
-                          }
-                        </label>
-
-                        <button
-                          type='button'
-                          title={translate('suggestions.get_models_tooltip')}
-                          onClick={() => fetchAvailableModels(draftLlmQueryUrl, draftLlmApiToken, draftLlmUseLocalServer)}
-                          disabled={fetchingModels || !(draftLlmQueryUrl || draftLlmUseLocalServer) || !getModelsForChecking}
-                          style={{ cursor: fetchingModels ? 'default' : 'pointer' }}
-                        >
-                          {fetchingModels ? translate('suggestions.getting_models') : translate('suggestions.get_models')}
-                        </button>
-                      </div>
-
-                      <div>
-                        <button
-                          type='button'
-                          title={translate('suggestions.reset_ai_defaults_tooltip')}
-                          onClick={resetAiDialogToDefaults}
-                          disabled={fetchingModels}
-                          style={{ cursor: fetchingModels ? 'default' : 'pointer' }}
-                        >
-                          {translate('suggestions.reset_ai_defaults')}
-                        </button>
-                      </div>
-                    </div>
                   </DialogContent>
                   <DialogActions>
                     <button
