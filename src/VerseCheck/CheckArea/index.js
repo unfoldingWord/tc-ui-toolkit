@@ -110,13 +110,13 @@ const EXPERT_SETTINGS_STYLE = {
   flexDirection: 'column',
   gap: '10px',
   minWidth: 0,
-  margin: '50px 0 0',
+  margin: '30px 0 0',
   padding: '10px',
   border: '1px solid #ccc',
   borderRadius: '4px',
 };
 // override bootstrap's full width, underlined legend so the title sits on the border
-const EXPERT_SETTINGS_LEGEND_STYLE = {
+const BOX_LEGEND_STYLE = {
   width: 'auto',
   margin: 0,
   padding: '0 5px',
@@ -1535,16 +1535,16 @@ const CheckArea = ({
   const modelText = showSuggestionModel();
 
   /**
-   * Renders the bold heading above the suggestions list, naming where the suggestions came from:
+   * Gets the localized title for the box around the suggestions list, naming where the suggestions came from:
    * 'Suggestions from Previous Selections:' for algorithm results, otherwise 'Suggestions From <model>:'.
-   * @returns {JSX.Element}
+   * @returns {string}
    */
-  function showHeading() {
+  function getHeadingText() {
     const { isAlgorithmSuggestion } = checkIfAlgorithm();
     const messageText = isAlgorithmSuggestion ?
       translate('suggestions.heading_previous_selections') :
       translate('suggestions.heading_model', { source: modelText });
-    return <div><strong>{messageText}</strong></div>;
+    return messageText;
   }
 
   /**
@@ -1702,9 +1702,7 @@ const CheckArea = ({
                       </label>
 
 
-                      <div
-                        style={{ marginLeft: '50px' }}
-                      >
+                      <div>
                         <label title={translate('suggestions.ai_model_tooltip')}>
                           {' ' + translate('suggestions.ai_model') + ' '}
                           <input
@@ -1736,7 +1734,7 @@ const CheckArea = ({
                         </button>
                       </div>
 
-                      <div>
+                      <div style={{ marginTop: '10px', marginBottom: '10px' }}>
                         <button
                           type='button'
                           title={translate('suggestions.reset_ai_defaults_tooltip')}
@@ -1750,7 +1748,7 @@ const CheckArea = ({
                     </div>
 
                     <fieldset style={EXPERT_SETTINGS_STYLE}>
-                      <legend style={EXPERT_SETTINGS_LEGEND_STYLE}>
+                      <legend style={BOX_LEGEND_STYLE}>
                         {translate('suggestions.expert_settings')}
                       </legend>
 
@@ -1868,36 +1866,44 @@ const CheckArea = ({
                   <div>{translate('suggestions.fetching')}</div>
                 }
 
-                <button
-                  type='button'
-                  title={translate('suggestions.refresh_tooltip')}
-                  onClick={() => fetchSelectionSuggestions(true)}
-                  style={{ cursor: 'pointer', margin: '10px' }}
-                >
-                  {translate('suggestions.refresh')}
-                </button>
-
               </React.Fragment>
             }
 
             {bestSuggestions &&
-              <div style={{
+              <fieldset style={{
                 flex: 1,
                 overflowY: 'auto',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'center',
                 alignItems: 'center',
-                paddingLeft: '16px',
-                paddingRight: '16px',
+                minWidth: 0,
+                margin: '30px 0',
+                padding: '10px 16px',
+                border: '1px solid #ccc',
+                borderRadius: '4px',
                 boxSizing: 'border-box',
                 overflowWrap: 'anywhere',
                 wordBreak: 'break-word',
                 whiteSpace: 'normal',
               }}>
-                {showHeading()}
+                <legend style={BOX_LEGEND_STYLE}>
+                  {getHeadingText()}
+                </legend>
+
                 {showSuggestions()}
-              </div>
+              </fieldset>
+            }
+
+            {
+              <button
+                type='button'
+                title={translate('suggestions.refresh_tooltip')}
+                onClick={() => fetchSelectionSuggestions(true)}
+                style={{cursor: 'pointer', margin: '10px'}}
+              >
+                {translate('suggestions.refresh')}
+              </button>
             }
 
             {expandSuggestionsDetails && getAiResponse &&
