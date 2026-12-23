@@ -164,6 +164,17 @@ function movePrimaryWordToTop(partCount, wordParts) {
 }
 
 /**
+ * get the lexicon text to show for an entry: the brief definition, a blank line, then the long definition.
+ * The text is rendered as html, so the new lines are `<br/>` tags.
+ * @param {{brief: string, long: string}} entry - lexicon entry
+ * @return {string} only one of them is shown if the other is missing or they are the same
+ */
+function getLexiconText({ brief, long }) {
+  const parts = [brief, long].map(text => (text || '').trim()).filter(text => text);
+  return [...new Set(parts)].join('<br/><br/>');
+}
+
+/**
  * get the strongs and lexicon for position
  * checks for formats such as `c:d:H0776` or 'H123:H7225' and extracts the actual strongs number(s)
  * @param {String} strong - parse the strongs numbers for part
@@ -186,7 +197,7 @@ function getStrongsAndLexicon(strong, lexiconData, pos) {
   strongNumber = lexiconHelpers.lexiconEntryIdFromStrongs(strong);
 
   if (lexiconData && lexiconData[lexiconId] && lexiconData[lexiconId][strongNumber]) {
-    lexicon = lexiconData[lexiconId][strongNumber].long;
+    lexicon = getLexiconText(lexiconData[lexiconId][strongNumber]);
   }
   return {
     strongNumber, lexicon, strong, lexiconId,
