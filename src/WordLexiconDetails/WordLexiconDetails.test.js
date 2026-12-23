@@ -619,3 +619,39 @@ describe('WordLexiconDetails lexiconConfigs', () => {
     expect(calls).toEqual([{}]);
   });
 });
+
+describe('WordLexiconDetails lexicon text', () => {
+  // the last digit of a Greek Strong's number is dropped to get the entry number: G1230 is entry 123
+  const getLexiconText = entry => {
+    const calls = [];
+
+    generateWordLexiconDetails({
+      lemma: 'lemma', morph: 'Gr,NS,,,,GMPF', strong: 'G1230',
+    }, { ugl: { 123: entry } }, k => k, (...args) => calls.push(args[5]), false);
+    return calls[0];
+  };
+
+  it.each([
+    ['brief, a blank line, then long', { brief: 'to love', long: '(a) to have love' }, 'to love<br/><br/>(a) to have love'],
+    ['only long when brief is missing', { long: 'long text' }, 'long text'],
+    ['only long when brief is empty', { brief: ' ', long: 'long text' }, 'long text'],
+    ['only brief when long is missing', { brief: 'brief text' }, 'brief text'],
+    ['the text once when brief and long are the same', { brief: 'Aaron', long: 'Aaron' }, 'Aaron'],
+    ['nothing for an empty entry', {}, ''],
+  ])('shows %s', (_, entry, expected) => {
+    expect(getLexiconText(entry)).toBe(expected);
+  });
+
+  it('renders the new lines as html line breaks', () => {
+    const html = renderer.create(
+      <WordDetails
+        lexiconData={{ ugl: { 123: { brief: 'to love', long: '(a) to have love' } } }}
+        wordObject={{
+          lemma: 'lemma', morph: 'Gr,NS,,,,GMPF', strong: 'G1230',
+        }}
+        translate={k => k}
+        isHebrew={false}/>,
+    ).root.findAll(node => node.props.dangerouslySetInnerHTML)[0].props.dangerouslySetInnerHTML.__html;
+    expect(html).toBe('to love<br/><br/>(a) to have love');
+  });
+});
