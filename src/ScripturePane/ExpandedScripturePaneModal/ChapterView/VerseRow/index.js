@@ -108,7 +108,9 @@ class VerseRow extends Component {
           if (typeof verseData === 'string') { // if the verse content is string.
             verseElements = verseString(verseData, selections, translate, null, isTargetBible, fontClass, showUsfm);
           } else if (verseData) { // else the verse content is an array of verse objects.
-            verseElements = verseArray(verseData, bibleId, contextId, getLexiconData, showPopover, translate, {}, fontClass, null, lexiconConfigs);
+            verseElements = verseArray(verseData, bibleId, contextId, getLexiconData, showPopover, translate, {}, fontClass, null, lexiconConfigs, {
+              ...contextId?.reference, chapter, verse: verseLabel || currentVerseNumber, // not the verse of the current check
+            });
           }
 
           if (fontSize) {

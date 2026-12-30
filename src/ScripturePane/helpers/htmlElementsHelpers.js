@@ -2,6 +2,7 @@ import React from 'react';
 // Components
 import WordLexiconDetails from '../../WordLexiconDetails';
 // helpers
+import { hasLexiconSenses } from '../../WordLexiconDetails/lexiconPopup';
 import * as lexiconHelpers from './lexiconHelpers';
 import { removeMarker } from './usfmHelpers';
 
@@ -14,18 +15,20 @@ import { removeMarker } from './usfmHelpers';
  * @param {Function} translate
  * @param {boolean} isHebrew - if true then we adjust font size
  * @param {Object} [lexiconConfigs] - gateway-language lexicon font settings keyed by lexicon id
+ * @param {Object} [reference] - verse of the word, { bookId, chapter, verse }
  */
-export const onWordClick = (e, word, getLexiconData, showPopover, translate, isHebrew, lexiconConfigs) => {
+export const onWordClick = (e, word, getLexiconData, showPopover, translate, isHebrew, lexiconConfigs, reference) => {
   if (word && word.strong) {
     let lexiconData = lexiconHelpers.lookupStrongsNumbers(word.strong, getLexiconData);
     const positionCoord = e.target;
     const fontSize = isHebrew ? '1.7em' : '1.2em';
-    const PopoverTitle = (
+    // the details show the word themselves if the lexicon has senses
+    const PopoverTitle = hasLexiconSenses(lexiconData) ? null : (
       <strong style={{ fontSize }}>{word.text}</strong>
     );
     const wordDetails = (
       <WordLexiconDetails lexiconData={lexiconData} wordObject={word} translate={translate}
-        isHebrew={!!isHebrew} lexiconConfigs={lexiconConfigs}/>
+        isHebrew={!!isHebrew} lexiconConfigs={lexiconConfigs} reference={reference}/>
     );
     showPopover(PopoverTitle, wordDetails, positionCoord);
   }
