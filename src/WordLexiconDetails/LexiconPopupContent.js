@@ -194,7 +194,7 @@ const ORIGINAL_FONTS = 'Ezra, "Noto Sans"'; // Ezra has only the Hebrew characte
 const SECONDARY_COLOR = '#424242'; // the theme's secondary text color is too light to read easily at these sizes
 
 const useStyles = makeStyles((theme) => ({
-  part: { fontSize: '14px' }, // not rem, since translationCore's bootstrap css makes that only 10px
+  part: { fontSize: '15px' }, // not rem, since translationCore's bootstrap css makes that only 10px
   word: {
     fontFamily: ORIGINAL_FONTS, fontSize: '1.6em', fontWeight: 'bold', marginRight: 10,
   },
