@@ -114,9 +114,10 @@ export const verseString = (verseText, selections, translate, fontStyle = null, 
  * @param {array} verseWordCounts - array of word counts for multi-verse
  * @param {Object} [lexiconConfigs] - gateway-language lexicon font settings keyed by lexicon id, passed to
  *   the lexicon popover
+ * @param {Object} [reference] - { bookId, chapter, verse } of verseText for the lexicon popover, default is that of contextId
  * @return {Array} - verse elements to display
  */
-export function verseArray(verseText = [], bibleId, contextId, getLexiconData, showPopover, translate, fontStyle = null, fontClass, verseWordCounts = null, lexiconConfigs = null) {
+export function verseArray(verseText = [], bibleId, contextId, getLexiconData, showPopover, translate, fontStyle = null, fontClass, verseWordCounts = null, lexiconConfigs = null, reference = contextId?.reference) {
   let verseObjects = VerseObjectUtils.getWordListForVerse(verseText);
   let wordSpacing = '';
   let previousWord = null;
@@ -175,7 +176,7 @@ export function verseArray(verseText = [], bibleId, contextId, getLexiconData, s
           verseSpan.push(
             <span
               key={index.toString()}
-              onClick={(e) => onWordClick(e, object, getLexiconData, showPopover, translate, isHebrew, lexiconConfigs)}
+              onClick={(e) => onWordClick(e, object, getLexiconData, showPopover, translate, isHebrew, lexiconConfigs, reference)}
               style={{ cursor: 'pointer' }}
             >
               <span className={fontClass} style={paddingSpanStyle}>

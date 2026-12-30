@@ -3,6 +3,8 @@ import PropTypes from 'prop-types';
 // helpers
 import * as lexiconHelpers from '../ScripturePane/helpers/lexiconHelpers';
 import { getLexiconFontProps } from '../common/fontUtils';
+import LexiconPopupContent, { localize } from './LexiconPopupContent';
+import { hasLexiconSenses } from './lexiconPopup';
 
 const DEFAULT_LEXICON_FONT_SIZE = '1.0em';
 
@@ -124,7 +126,7 @@ function generateWordPart(translate, lemma, morphStr, strongsNum, strongs, lexic
       {generateDataSegment(translate('lemma'), lemma, false, origLangFontSize)}<br/>
       {generateDataSegment(translate('morphology'), morphStr)}<br/>
       {generateDataSegment(translate('strongs'), strongs)}<br/>
-      {generateDataSegment(translate('lexicon'), lexicon, true, lexiconFontSize, lexiconClassName)}<br/>
+      {generateDataSegment(translate('lexicon'), lexicon || localize(translate, 'lexicon_popup.no_entry'), true, lexiconFontSize, lexiconClassName)}<br/>
     </div>;
   } else { // not main word
     return <div key={key} style={{ margin: '0px 0px 0px 10px', maxWidth: '400px' }}>
@@ -265,8 +267,17 @@ export function generateWordLexiconDetails(wordObject, lexiconData, translate, g
 class WordLexiconDetails extends React.Component {
   render() {
     const {
-      wordObject, translate, lexiconData, isHebrew, lexiconConfigs,
+      wordObject, translate, lexiconData, isHebrew, lexiconConfigs, reference,
     } = this.props;
+
+    if (hasLexiconSenses(lexiconData)) {
+      return (
+        <LexiconPopupContent wordObject={wordObject} lexiconData={lexiconData} reference={reference}
+          translate={translate} lexiconConfigs={lexiconConfigs}/>
+      );
+    }
+
+    // older lexicons only have a block of text
     let wordLexiconDetails = generateWordLexiconDetails(wordObject, lexiconData, translate, generateWordPart, isHebrew, lexiconConfigs);
     return wordLexiconDetails;
   }
@@ -283,6 +294,8 @@ WordLexiconDetails.propTypes = {
   isHebrew: PropTypes.bool.isRequired,
   // optional gateway-language lexicon font settings keyed by lexicon id, e.g. { ugl: { font, fontSize } }
   lexiconConfigs: PropTypes.object,
+  // optional verse of the word, { bookId, chapter, verse }, to show the sense that the lexicon lists for it
+  reference: PropTypes.object,
 };
 
 export default WordLexiconDetails;

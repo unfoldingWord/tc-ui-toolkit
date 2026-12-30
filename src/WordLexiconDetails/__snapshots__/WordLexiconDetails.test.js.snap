@@ -71,7 +71,13 @@ exports[`WordLexiconDetails rendering  renders Greek 1`] = `
         }
       }
     >
-      
+      <span
+        dangerouslySetInnerHTML={
+          Object {
+            "__html": "No entry for this word",
+          }
+        }
+      />
     </span>
   </span>
   <br />
@@ -168,7 +174,13 @@ Array [
           }
         }
       >
-        
+        <span
+          dangerouslySetInnerHTML={
+            Object {
+              "__html": "No entry for this word",
+            }
+          }
+        />
       </span>
     </span>
     <br />
@@ -320,7 +332,13 @@ Array [
           }
         }
       >
-        
+        <span
+          dangerouslySetInnerHTML={
+            Object {
+              "__html": "No entry for this word",
+            }
+          }
+        />
       </span>
     </span>
     <br />
@@ -507,7 +525,13 @@ exports[`WordLexiconDetails rendering  renders Hebrew single part 1`] = `
         }
       }
     >
-      
+      <span
+        dangerouslySetInnerHTML={
+          Object {
+            "__html": "No entry for this word",
+          }
+        }
+      />
     </span>
   </span>
   <br />
@@ -604,7 +628,13 @@ Array [
           }
         }
       >
-        
+        <span
+          dangerouslySetInnerHTML={
+            Object {
+              "__html": "No entry for this word",
+            }
+          }
+        />
       </span>
     </span>
     <br />
@@ -810,7 +840,13 @@ Array [
           }
         }
       >
-        
+        <span
+          dangerouslySetInnerHTML={
+            Object {
+              "__html": "No entry for this word",
+            }
+          }
+        />
       </span>
     </span>
     <br />
@@ -1016,7 +1052,13 @@ Array [
           }
         }
       >
-        
+        <span
+          dangerouslySetInnerHTML={
+            Object {
+              "__html": "No entry for this word",
+            }
+          }
+        />
       </span>
     </span>
     <br />
@@ -1168,7 +1210,13 @@ Array [
           }
         }
       >
-        
+        <span
+          dangerouslySetInnerHTML={
+            Object {
+              "__html": "No entry for this word",
+            }
+          }
+        />
       </span>
     </span>
     <br />

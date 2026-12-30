@@ -19,6 +19,7 @@ export { default as InvalidatedIcon } from './icons/Invalidated';
 export { default as CheckIcon } from './icons/Check';
 export { default as Bookmark } from './Bookmark';
 export { default as WordLexiconDetails } from './WordLexiconDetails';
+export { hasLexiconSenses } from './WordLexiconDetails/lexiconPopup';
 export { default as SpinningLogo } from './SpinningLogo';
 export { default as FontSizeSlider } from './FontSizeSlider';
 export { default as ThreeDotIcon } from './ThreeDotIcon';
